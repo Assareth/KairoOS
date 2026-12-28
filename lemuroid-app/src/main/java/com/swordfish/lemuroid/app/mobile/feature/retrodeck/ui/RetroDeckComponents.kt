@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/** Subtle Y2K console backdrop: gentle gradient + delicate brushed lines. Zero animation loop overhead. */
+/** Refined 2006→2026 console atmosphere: luminous gradient + static dual silk wave (zero loop overhead). */
 @Composable
 fun RetroDeckBackground(
     modifier: Modifier = Modifier,
@@ -76,32 +76,37 @@ fun RetroDeckBackground(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(palette.bgTop, palette.bgBottom)))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(palette.bgTop, palette.bgBottom, palette.bgTop),
+                    ),
+                )
                 .drawBehind {
-                    val spacing = 6.dp.toPx()
-                    var y = 0f
-                    while (y < size.height) {
-                        drawLine(
-                            color = palette.bgStripe,
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1f,
-                        )
-                        y += spacing
-                    }
-                    // Soft diagonal metallic sheen reminiscent of DS Lite / PSP shells
-                    drawRect(
-                        brush =
-                            Brush.linearGradient(
-                                colors =
-                                    listOf(
-                                        palette.bevelHighlight.copy(alpha = 0.22f),
-                                        Color.Transparent,
-                                        palette.bevelShadow.copy(alpha = 0.14f),
-                                    ),
-                                start = Offset.Zero,
-                                end = Offset(size.width, size.height),
-                            ),
+                    val w = size.width
+                    val h = size.height
+                    // Primary translucent silk wave (PSP 2006 inspired, static)
+                    val wave1 =
+                        Path().apply {
+                            moveTo(0f, h * 0.60f)
+                            cubicTo(w * 0.25f, h * 0.44f, w * 0.50f, h * 0.75f, w, h * 0.50f)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                    drawPath(path = wave1, color = palette.bgStripe)
+
+                    // Secondary soft pearl highlight wave
+                    val wave2 =
+                        Path().apply {
+                            moveTo(0f, h * 0.72f)
+                            cubicTo(w * 0.28f, h * 0.84f, w * 0.58f, h * 0.56f, w, h * 0.70f)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                    drawPath(
+                        path = wave2,
+                        color = palette.bevelHighlight.copy(alpha = if (palette.id.isLight) 0.44f else 0.08f),
                     )
                 },
     ) {

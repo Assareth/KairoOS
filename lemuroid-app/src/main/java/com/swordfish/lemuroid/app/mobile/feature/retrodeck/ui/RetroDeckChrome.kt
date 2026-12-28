@@ -307,7 +307,7 @@ fun RetroDeckNavStrip(
                     val interactions = remember { MutableInteractionSource() }
                     val focused by interactions.collectIsFocusedAsState()
                     val shape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
-                    Row(
+                    Box(
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -315,23 +315,18 @@ fun RetroDeckNavStrip(
                                 .clip(shape)
                                 .background(
                                     if (selected) {
-                                        Brush.verticalGradient(listOf(palette.accent, palette.accentDeep))
+                                        palette.panelElevated
                                     } else {
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                palette.panelElevated.copy(alpha = 0.75f),
-                                                palette.shellSurface.copy(alpha = 0.65f),
-                                            ),
-                                        )
+                                        Color.Transparent
                                     },
                                 )
                                 .border(
-                                    width = if (focused) RetroDeckTokens.FocusBorderWidth else 1.dp,
+                                    width = if (focused) RetroDeckTokens.FocusBorderWidth else if (selected) 1.dp else 0.dp,
                                     color =
                                         when {
                                             focused -> palette.focusRing
-                                            selected -> palette.accentDeep
-                                            else -> palette.border.copy(alpha = 0.75f)
+                                            selected -> palette.border
+                                            else -> Color.Transparent
                                         },
                                     shape = shape,
                                 )
@@ -344,26 +339,41 @@ fun RetroDeckNavStrip(
                                         }
                                         onSelectTab(tab)
                                     },
-                                )
-                                .padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                                ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (selected) palette.onAccent else palette.textSecondary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        if (!compact || selected) {
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = if (compact) tab.shortLabel else tab.label,
-                                color = if (selected) palette.onAccent else palette.textPrimary,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) palette.accent else palette.textMuted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            if (!compact || selected) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (compact) tab.shortLabel else tab.label,
+                                    color = if (selected) palette.textPrimary else palette.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (selected) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(horizontal = 12.dp)
+                                        .fillMaxWidth()
+                                        .height(2.dp)
+                                        .background(palette.accent, RoundedCornerShape(99.dp)),
                             )
                         }
                     }

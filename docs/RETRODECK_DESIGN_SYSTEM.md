@@ -13,9 +13,9 @@ RetroDeck OS è un fork di **Arcadune** (rilasciato sotto licenza **GNU GPLv3**)
 
 | ID | Nome | Anno | Caratteristiche |
 |---|---|---|---|
-| `ICE_BLUE_2004` | **Ice Blue** | 2004 | Azzurro ghiaccio, argento, bianco perla, accenti blu cobalto (`#2671C2`). Tema predefinito. |
-| `ATOMIC_PURPLE_1999` | **Atomic Purple** | 1999 | Viola scocca traslucida, riflessi lavanda (`#B394FF`), pannelli prugna. |
-| `CLASSIC_POCKET_1989` | **Classic Pocket** | 1989 | Display LCD verde oliva (`#BBC7A0`), cornice grigia calda, inchiostro verde scuro (`#1E2B15`). |
+| `ICE_BLUE_2004` | **Aero Rail** *(consigliato)* | 2006 | Ice blue, bianco perla, argento chiaro, onda satinata statica e rail stile PSP/DS. Tema predefinito. |
+| `ATOMIC_PURPLE_1999` | **Pearl Deck** | 2005 | Bianco perla luminoso, cornice argento e mensola giochi nitida stile DS Lite / DSi. |
+| `CLASSIC_POCKET_1989` | **Glacier Slate** | 2006 | Variante fredda in acciaio blu ardesia con accenti turchesi per gioco serale su AMOLED. |
 
 ## Token centralizzati (`RetroDeckTokens`)
 
