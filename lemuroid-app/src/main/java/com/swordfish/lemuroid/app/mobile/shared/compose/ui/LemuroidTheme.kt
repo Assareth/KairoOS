@@ -114,51 +114,28 @@ enum class ArcaduneAccent(val color: Color, val onColor: Color, val container: C
     }
 }
 
-/** Arcadune's own look: always dark, with the accent the player chose. */
+/** RetroDeck OS colors dynamically mapped from the active theme so legacy sub-screens stay cohesive. */
 object ArcaduneColors {
-    val Background = Color(0xFF0B0A12)
-    val Surface = Color(0xFF15131F)
-    val SurfaceHigh = Color(0xFF1F1C2D)
+    private val p get() =
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.paletteFor(
+            com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.currentTheme.value,
+        )
 
-    /** The accent colour (named Purple from when it was the only one). */
-    val Purple: Color get() = ArcaduneAccent.current.value.color
-    val OnAccent: Color get() = ArcaduneAccent.current.value.onColor
+    val Background: Color get() = p.bgTop
+    val Surface: Color get() = p.panel
+    val SurfaceHigh: Color get() = p.panelElevated
+
+    val Purple: Color get() = p.accent
+    val OnAccent: Color get() = p.onAccent
     val Pink = Color(0xFFFF4FB7)
     val Orange = Color(0xFFFF9A3C)
-    val OnSurface = Color(0xFFF2EEFA)
-    val OnSurfaceDim = Color(0xFFA7A1B8)
+    val OnSurface: Color get() = p.textPrimary
+    val OnSurfaceDim: Color get() = p.textSecondary
 
-    /** Fill and edge of the floating "glass" bars. */
-    val Glass = Color(0xE01C1A27)
-    val GlassEdge = Color(0x33FFFFFF)
+    /** Fill and edge of floating cards / bars. */
+    val Glass: Color get() = p.statusBarBg
+    val GlassEdge: Color get() = p.border
 }
-
-private fun arcaduneColorScheme(accent: ArcaduneAccent) =
-    darkColorScheme(
-        primary = accent.color,
-        onPrimary = accent.onColor,
-        primaryContainer = accent.container,
-        onPrimaryContainer = Color(0xFFF2EEFA),
-        secondary = accent.color,
-        onSecondary = accent.onColor,
-        secondaryContainer = accent.container,
-        onSecondaryContainer = Color(0xFFF2EEFA),
-        tertiary = accent.color,
-        onTertiary = accent.onColor,
-        background = ArcaduneColors.Background,
-        onBackground = ArcaduneColors.OnSurface,
-        surface = ArcaduneColors.Background,
-        onSurface = ArcaduneColors.OnSurface,
-        surfaceVariant = ArcaduneColors.SurfaceHigh,
-        onSurfaceVariant = ArcaduneColors.OnSurfaceDim,
-        surfaceContainerLowest = ArcaduneColors.Background,
-        surfaceContainerLow = ArcaduneColors.Surface,
-        surfaceContainer = ArcaduneColors.Surface,
-        surfaceContainerHigh = ArcaduneColors.SurfaceHigh,
-        surfaceContainerHighest = Color(0xFF292538),
-        outline = Color(0xFF4A4559),
-        outlineVariant = Color(0xFF2E2A3B),
-    )
 
 @Composable
 fun AppTheme(
@@ -166,10 +143,24 @@ fun AppTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    remember { ArcaduneAccent.load(context.applicationContext) }
-    val accent = ArcaduneAccent.current.value
-    val scheme = remember(accent) { arcaduneColorScheme(accent) }
-    MaterialTheme(colorScheme = scheme) {
-        content()
+    remember {
+        ArcaduneAccent.load(context.applicationContext)
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.load(context.applicationContext)
+    }
+    val themeId = com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.currentTheme.value
+    val palette =
+        remember(themeId) {
+            com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.paletteFor(themeId)
+        }
+    val scheme =
+        remember(palette) {
+            com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.materialColorSchemeFor(palette)
+        }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.LocalRetroDeckPalette provides palette,
+    ) {
+        MaterialTheme(colorScheme = scheme) {
+            content()
+        }
     }
 }

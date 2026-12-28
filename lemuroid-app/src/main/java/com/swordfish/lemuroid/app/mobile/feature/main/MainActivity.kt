@@ -174,10 +174,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            SystemBarStyle.dark(Color.TRANSPARENT),
-            SystemBarStyle.dark(Color.TRANSPARENT),
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.load(applicationContext)
+        applyImmersiveMode(
+            com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.immersiveLauncher.value,
+        )
 
         lifecycleScope.safeLaunch {
             reviewManager.initialize(applicationContext)
@@ -201,8 +206,22 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     override fun onResume() {
         super.onResume()
+        applyImmersiveMode(
+            com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.immersiveLauncher.value,
+        )
         lifecycleScope.safeLaunch {
             PlayTimeTracker.flushPendingToDatabase(applicationContext, retrogradeDb)
+        }
+    }
+
+    private fun applyImmersiveMode(enabled: Boolean) {
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (enabled) {
+            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -273,15 +292,48 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     composable(MainRoute.HOME) {
                         val homeViewModel: HomeViewModel =
                             viewModel(factory = HomeViewModel.Factory(applicationContext, retrogradeDb, coresSelection))
-                        LibraryScreen(
-                            viewModel = viewModel(factory = LibraryViewModel.Factory(retrogradeDb, applicationContext)),
-                            indexingInProgress = mainUIState.operationInProgress,
-                            onGameClick = onGameClick,
-                            onGameLongClick = onGameLongClick,
-                            onOpenSettings = { navController.navigateToRoute(MainRoute.SETTINGS) },
+                        val retroDeckHomeViewModel: com.swordfish.lemuroid.app.mobile.feature.retrodeck.home.RetroDeckHomeViewModel =
+                            viewModel(
+                                factory =
+                                    com.swordfish.lemuroid.app.mobile.feature.retrodeck.home.RetroDeckHomeViewModel.Factory(
+                                        applicationContext,
+                                        retrogradeDb,
+                                        savesManager,
+                                    ),
+                            )
+                        val homeSettingsViewModel: SettingsViewModel =
+                            viewModel(
+                                factory =
+                                    SettingsViewModel.Factory(
+                                        applicationContext,
+                                        settingsInteractor,
+                                        saveSyncManager,
+                                        legacyFlowPreferences,
+                                        biosManager,
+                                        directoriesManager,
+                                        savesManager,
+                                        retrogradeDb,
+                                    ),
+                            )
+                        val homeRaViewModel: RetroAchievementsSettingsViewModel =
+                            viewModel(
+                                factory = RetroAchievementsSettingsViewModel.Factory(applicationContext),
+                            )
+                        com.swordfish.lemuroid.app.mobile.feature.retrodeck.RetroDeckShell(
+                            homeLibraryViewModel = retroDeckHomeViewModel,
+                            homeNoticesViewModel = homeViewModel,
+                            settingsViewModel = homeSettingsViewModel,
+                            achievementsViewModel = homeRaViewModel,
+                            retrogradeDb = retrogradeDb,
+                            navController = navController,
+                            operationInProgress = mainUIState.operationInProgress,
+                            onGamePlay = onGameClick,
+                            onGameContextMenu = onGameLongClick,
+                            onOpenAbout = onHelpPressed,
+                            onApplyImmersiveMode = { applyImmersiveMode(it) },
                             notices = {
                                 HomeNotices(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                                     viewModel = homeViewModel,
                                 )
                             },
@@ -529,20 +581,22 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     override fun activity(): Activity = this
 
-    // A gamepad's shoulder buttons turn the library's pages (see LibraryPageKeys). Nothing on the
-    // screens uses them, so they always reach the activity, with or without a focused cover.
+    // A gamepad's shoulder buttons turn the main tabs (LibraryPageKeys);
+    // B/X/Y/START shortcuts are handled by RetroDeckControllerKeys.
     override fun onKeyDown(
         keyCode: Int,
         event: android.view.KeyEvent,
     ): Boolean =
-        com.swordfish.lemuroid.app.mobile.feature.library.LibraryPageKeys.handle(event) ||
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.RetroDeckControllerKeys.handle(event) ||
+            com.swordfish.lemuroid.app.mobile.feature.library.LibraryPageKeys.handle(event) ||
             super.onKeyDown(keyCode, event)
 
     override fun onKeyUp(
         keyCode: Int,
         event: android.view.KeyEvent,
     ): Boolean =
-        com.swordfish.lemuroid.app.mobile.feature.library.LibraryPageKeys.handle(event) ||
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.RetroDeckControllerKeys.handle(event) ||
+            com.swordfish.lemuroid.app.mobile.feature.library.LibraryPageKeys.handle(event) ||
             super.onKeyUp(keyCode, event)
 
     override fun isBusy(): Boolean = mainViewModel.state.value.operationInProgress ?: false

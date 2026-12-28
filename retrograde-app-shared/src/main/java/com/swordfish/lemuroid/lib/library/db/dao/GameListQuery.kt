@@ -9,6 +9,7 @@ enum class GameSortOrder {
     RECENTLY_PLAYED,
     MOST_PLAYED,
     FAVORITES_FIRST,
+    IMPORT_DATE,
     ;
 
     /** SQL ORDER BY clause. Ties always fall back to the name, so the order is stable. */
@@ -19,6 +20,7 @@ enum class GameSortOrder {
             RECENTLY_PLAYED -> "games.lastPlayedAt IS NULL, games.lastPlayedAt DESC, $byName"
             MOST_PLAYED -> "games.playTimeMs DESC, games.playCount DESC, games.lastPlayedAt DESC, $byName"
             FAVORITES_FIRST -> "games.isFavorite DESC, $byName"
+            IMPORT_DATE -> "games.lastIndexedAt DESC, $byName"
         }
     }
 
@@ -37,6 +39,17 @@ object GameListQuery {
         return SimpleSQLiteQuery(
             "SELECT games.* FROM games WHERE games.systemId IN ($placeholders) ORDER BY ${order.orderBy()}",
             systemIds.toTypedArray(),
+        )
+    }
+
+    /** Universal library query across every imported platform. */
+    fun all(
+        order: GameSortOrder,
+        favoritesOnly: Boolean = false,
+    ): SupportSQLiteQuery {
+        val where = if (favoritesOnly) "WHERE games.isFavorite = 1 " else ""
+        return SimpleSQLiteQuery(
+            "SELECT games.* FROM games ${where}ORDER BY ${order.orderBy()}",
         )
     }
 }
