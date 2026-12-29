@@ -20,8 +20,10 @@ object CoreFingerprints {
                 "c629925bf014c3282c4a52a60f3f3af74bb4b9ef15ae24b0bc4c0a69b66ad5c2",
             "arm64-v8a__libatari800_libretro_android.so" to
                 "45cf935e0bfa5f279b4950f13917d1084c1f75c885f910d6dcd9c963a9ce9150",
+            // Official azahar-emu/azahar 2127.1.1 (arm64-v8a) — fixes PR #2914 WriteImpl double-division bug
+            // breaking OpenGL shader disk cache persistence on libretro frontends.
             "arm64-v8a__libazahar_libretro_android.so" to
-                "6c6f843f29b2800171e94f6ea834d2a0ade43d8ba7296710f1b7e8137e09450e",
+                "ead9294be3b6e59d07c4aaf1403f2bc62435c719b6d129dc58c79e42ac5f8784",
             "arm64-v8a__libblastem_libretro_android.so" to
                 "3d346e02193aa7618f4d32966d998b72d6bbf7e7f00e44f0f8ad7e99eee2a5e6",
             "arm64-v8a__libbsnes_libretro_android.so" to

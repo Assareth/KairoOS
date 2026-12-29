@@ -36,11 +36,42 @@ object CoreLibraryLocator {
         coresVersion: String = CORES_VERSION,
     ): String = "${GITHUB_CORES_BASE_URL}releases/download/cores-$coresVersion/${abi}__${coreID.libretroFileName}"
 
+    data class CoreDownloadSource(
+        val uri: Uri,
+        val zipEntryName: String? = null,
+        val expectedZipSha256: String? = null,
+    )
+
+    private const val AZAHAR_2127_1_1_ARM64_URL =
+        "https://github.com/azahar-emu/azahar/releases/download/2127.1.1/azahar-libretro-android-arm64-v8a-2127.1.1.zip"
+    private const val AZAHAR_2127_1_1_ARM64_ZIP_SHA256 =
+        "15d2fbd0832268f5c5ddb978b4a72394825d938e547837e0b620154936a371f0"
+
     fun buildDownloadUri(
         abi: String,
         coreID: CoreID,
         coresVersion: String = CORES_VERSION,
     ): Uri = Uri.parse(buildDownloadUrlString(abi, coreID, coresVersion))
+
+    /**
+     * Resolves the verified download source for a core. Defaults to Arcadune's hosted cores release;
+     * overrides only `arm64-v8a` Azahar to official upstream `2127.1.1` (includes PR #2914 fixing
+     * `FileUtil::IOFile::WriteImpl` double-division that broke OpenGL shader disk cache writes).
+     */
+    fun resolveDownloadSource(
+        abi: String,
+        coreID: CoreID,
+        coresVersion: String = CORES_VERSION,
+    ): CoreDownloadSource =
+        if (coreID == CoreID.AZAHAR && abi == "arm64-v8a") {
+            CoreDownloadSource(
+                uri = Uri.parse(AZAHAR_2127_1_1_ARM64_URL),
+                zipEntryName = "azahar_libretro.so",
+                expectedZipSha256 = AZAHAR_2127_1_1_ARM64_ZIP_SHA256,
+            )
+        } else {
+            CoreDownloadSource(uri = buildDownloadUri(abi, coreID, coresVersion))
+        }
 
     fun getVersionedCoresDirectory(directoriesManager: DirectoriesManager): File =
         File(directoriesManager.getCoresDirectory(), CORES_VERSION)

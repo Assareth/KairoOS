@@ -42,6 +42,7 @@ import retrofit2.Retrofit
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipFile
 
 class CoreUpdaterImpl(
     private val directoriesManager: DirectoriesManager,
@@ -86,31 +87,61 @@ class CoreUpdaterImpl(
                         mkdirs()
                     }
                 val destFile = CoreLibraryLocator.getDownloadedCoreFile(directoriesManager, coreID)
+                val abi = CoreLibraryLocator.selectSupportedAbi()
                 if (CoreLibraryLocator.isValidElfSharedLibrary(destFile)) {
-                    return@withContext CoreLibraryLocator.ensureReadOnlyForDynamicLoad(destFile)
+                    val matchesFingerprint =
+                        runCatching {
+                            DownloadVerifier.verifyCore(destFile, abi, coreID)
+                        }.isSuccess
+                    if (matchesFingerprint) {
+                        return@withContext CoreLibraryLocator.ensureReadOnlyForDynamicLoad(destFile)
+                    }
+                    Timber.i("Existing core $coreID fingerprint mismatch; updating to verified release")
                 }
 
-                Timber.i("Downloading core $coreID from Arcadune GitHub releases")
-                val abi = CoreLibraryLocator.selectSupportedAbi()
-                val uri = CoreLibraryLocator.buildDownloadUri(abi, coreID)
+                val source = CoreLibraryLocator.resolveDownloadSource(abi, coreID)
+                Timber.i("Downloading core $coreID from ${source.uri}")
                 val tempFile =
                     File(
                         coresDirectory,
                         "${coreID.libretroFileName}.${Process.myPid()}.${System.nanoTime()}.tmp",
                     )
+                val zipEntryName = source.zipEntryName
+                val tempZipFile =
+                    if (zipEntryName != null) {
+                        File(
+                            coresDirectory,
+                            "${coreID.libretroFileName}.${Process.myPid()}.${System.nanoTime()}.zip.tmp",
+                        )
+                    } else {
+                        null
+                    }
 
                 try {
-                    downloadFile(uri, tempFile)
+                    if (zipEntryName != null && tempZipFile != null) {
+                        downloadFile(source.uri, tempZipFile)
+                        source.expectedZipSha256?.let { expectedZip ->
+                            DownloadVerifier.verify(tempZipFile, expectedZip, "${coreID.coreName} archive")
+                        }
+                        extractZipEntry(tempZipFile, zipEntryName, tempFile)
+                    } else {
+                        downloadFile(source.uri, tempFile)
+                    }
                     if (!CoreLibraryLocator.isValidElfSharedLibrary(tempFile)) {
                         throw IOException("Downloaded core ${coreID.coreName} is not a valid Android ELF binary")
                     }
-                    // Native code: only the exact file Arcadune published may ever be loaded.
+                    // Native code: only the exact pinned fingerprint may ever be loaded.
                     DownloadVerifier.verifyCore(tempFile, abi, coreID)
                     CoreLibraryLocator.withCrossProcessCoreLock(directoriesManager) {
                         runCatching {
                             CoreLibraryLocator.deleteOutdatedCores(directoriesManager)
                         }
-                        if (CoreLibraryLocator.isValidElfSharedLibrary(destFile)) {
+                        val destAlreadyCurrent =
+                            CoreLibraryLocator.isValidElfSharedLibrary(destFile) &&
+                                runCatching {
+                                    DownloadVerifier.verifyCore(destFile, abi, coreID)
+                                }.isSuccess
+                        if (destAlreadyCurrent) {
                             tempFile.safeDelete()
                             CoreLibraryLocator.ensureReadOnlyForDynamicLoad(destFile)
                         } else {
@@ -128,9 +159,28 @@ class CoreUpdaterImpl(
                 } catch (e: Throwable) {
                     tempFile.safeDelete()
                     throw e
+                } finally {
+                    tempZipFile?.safeDelete()
                 }
             }
         }
+
+    private fun extractZipEntry(
+        zipFile: File,
+        entryName: String,
+        destFile: File,
+    ) {
+        ZipFile(zipFile).use { zip ->
+            val entry =
+                zip.getEntry(entryName)
+                    ?: throw IOException("Expected entry '$entryName' not found in core archive")
+            zip.getInputStream(entry).use { input ->
+                destFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+        }
+    }
 
     private suspend fun downloadFile(
         uri: Uri,

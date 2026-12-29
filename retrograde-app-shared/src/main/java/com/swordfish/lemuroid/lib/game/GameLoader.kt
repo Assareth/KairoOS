@@ -91,7 +91,18 @@ class GameLoader(
                             directoriesManager.getSystemDirectory(),
                             PPSSPPAssetsManager.PPSSPP_ASSETS_FOLDER_NAME,
                         ).exists()
-                if (existingLibrary == null || needsPpssppAssets) {
+                val needsCoreUpdate =
+                    existingLibrary != null &&
+                        systemCoreConfig.coreID == CoreID.AZAHAR &&
+                        CoreLibraryLocator.selectSupportedAbi() == "arm64-v8a" &&
+                        runCatching {
+                            com.swordfish.lemuroid.lib.core.DownloadVerifier.verifyCore(
+                                existingLibrary,
+                                "arm64-v8a",
+                                CoreID.AZAHAR,
+                            )
+                        }.isFailure
+                if (existingLibrary == null || needsPpssppAssets || needsCoreUpdate) {
                     runCatching {
                         coreUpdater?.downloadCores(appContext, listOf(systemCoreConfig.coreID))
                     }.onFailure { error ->
