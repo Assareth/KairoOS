@@ -64,7 +64,7 @@ object ShaderChooser {
             SystemID.NGC -> ShaderConfig.LCD
             SystemID.WS -> ShaderConfig.LCD
             SystemID.WSC -> ShaderConfig.LCD
-            SystemID.NINTENDO_3DS -> ShaderConfig.LCD
+            SystemID.NINTENDO_3DS -> ShaderConfig.Sharp
             SystemID.DREAMCAST -> ShaderConfig.CRT
             SystemID.THREEDO -> ShaderConfig.CRT
             SystemID.SATURN -> ShaderConfig.CRT

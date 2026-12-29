@@ -1,0 +1,205 @@
+{
+  "label": "stress_toad_15m",
+  "pid": "31926",
+  "layer": "8e89afd SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity](BLAST)#2573",
+  "elapsed_s": 330.29,
+  "frame_stats": {
+    "frame_count": 5832,
+    "elapsed_s": 120.298,
+    "presented_fps": 48.48,
+    "mean_fps_from_ft": 48.48,
+    "low1_fps": 5.76,
+    "low1_p99_fps": 8.15,
+    "ft_min_ms": 10.95,
+    "ft_mean_ms": 20.63,
+    "ft_stddev_ms": 18.85,
+    "ft_p50_ms": 11.19,
+    "ft_p95_ms": 33.47,
+    "ft_p99_ms": 122.67,
+    "ft_p999_ms": 191.47,
+    "ft_max_ms": 367.99,
+    "over_18ms_pct": 48.56,
+    "over_25ms_pct": 19.94,
+    "over_33ms_pct": 19.87,
+    "over_50ms_pct": 1.58,
+    "over_100ms_count": 68,
+    "est_speed_pct_vs_60fps": 80.8,
+    "wall_elapsed_s": 330.289,
+    "ring_overflows": 1
+  },
+  "refresh_ns_histogram": {
+    "16666667": 299,
+    "11111111": 637
+  },
+  "logcat_counts": {
+    "shader_save_dump_err": 74,
+    "shader_save_raw_err": 42,
+    "shader_append_err": 42,
+    "shader_load_msgs": 0,
+    "sf_mode_changes": 228,
+    "sf_to_60hz": 114,
+    "sf_to_90hz": 114,
+    "sound_empty_events_in_window": 31,
+    "sound_empty_game_counter": 36,
+    "fatal_crashes": 0
+  },
+  "telemetry_samples": 22,
+  "telemetry_summary": {
+    "cpu_pct_of_1core": {
+      "min": 8.5,
+      "max": 271.0,
+      "mean": 206.48,
+      "start": 218.4,
+      "end": 98.2
+    },
+    "cpu_pct_of_8cores": {
+      "min": 1.1,
+      "max": 33.9,
+      "mean": 25.82,
+      "start": 27.3,
+      "end": 12.3
+    },
+    "cpu0_mhz": {
+      "min": 1152.0,
+      "max": 2002.0,
+      "mean": 1753.41,
+      "start": 2002.0,
+      "end": 2002.0
+    },
+    "cpu6_mhz": {
+      "min": 1150.0,
+      "max": 2400.0,
+      "mean": 2149.0,
+      "start": 2256.0,
+      "end": 1344.0
+    },
+    "pss_mib": {
+      "min": 705.7,
+      "max": 760.5,
+      "mean": 732.8,
+      "start": 705.7,
+      "end": 760.5
+    },
+    "rss_mib": {
+      "min": 688.9,
+      "max": 803.3,
+      "mean": 758.35,
+      "start": 785.2,
+      "end": 740.8
+    },
+    "native_heap_mib": {
+      "min": 535.1,
+      "max": 572.4,
+      "mean": 561.74,
+      "start": 552.3,
+      "end": 572.4
+    },
+    "dalvik_heap_mib": null,
+    "mem_avail_mib": {
+      "min": 817.1,
+      "max": 1489.0,
+      "mean": 1025.05,
+      "start": 829.6,
+      "end": 1489.0
+    },
+    "big_c": {
+      "min": 48.0,
+      "max": 66.0,
+      "mean": 59.41,
+      "start": 60.0,
+      "end": 50.0
+    },
+    "little_c": {
+      "min": 47.0,
+      "max": 61.0,
+      "mean": 54.91,
+      "start": 53.0,
+      "end": 48.0
+    },
+    "g3d_gpu_c": {
+      "min": 46.0,
+      "max": 56.0,
+      "mean": 52.05,
+      "start": 51.0,
+      "end": 47.0
+    },
+    "isp_c": {
+      "min": 46.0,
+      "max": 57.0,
+      "mean": 52.09,
+      "start": 50.0,
+      "end": 47.0
+    },
+    "bat_c": {
+      "min": 30.0,
+      "max": 31.3,
+      "mean": 30.64,
+      "start": 30.0,
+      "end": 31.3
+    },
+    "bat_pct": {
+      "min": 86,
+      "max": 87,
+      "mean": 86.36,
+      "start": 87,
+      "end": 86
+    },
+    "thermal_status": {
+      "min": 0,
+      "max": 0,
+      "mean": 0.0,
+      "start": 0,
+      "end": 0
+    }
+  },
+  "per_minute": {
+    "0": {
+      "frame_count": 3285,
+      "elapsed_s": 60.0,
+      "presented_fps": 54.75,
+      "mean_fps_from_ft": 54.12,
+      "low1_fps": 23.66,
+      "low1_p99_fps": 29.85,
+      "ft_min_ms": 10.95,
+      "ft_mean_ms": 18.48,
+      "ft_stddev_ms": 8.8,
+      "ft_p50_ms": 11.17,
+      "ft_p95_ms": 33.46,
+      "ft_p99_ms": 33.51,
+      "ft_p999_ms": 44.64,
+      "ft_max_ms": 89.21,
+      "over_18ms_pct": 47.03,
+      "over_25ms_pct": 17.87,
+      "over_33ms_pct": 17.84,
+      "over_50ms_pct": 0.09,
+      "over_100ms_count": 0,
+      "est_speed_pct_vs_60fps": 90.2
+    },
+    "1": {
+      "frame_count": 2547,
+      "elapsed_s": 60.0,
+      "presented_fps": 42.45,
+      "mean_fps_from_ft": 42.73,
+      "low1_fps": 5.05,
+      "low1_p99_fps": 5.61,
+      "ft_min_ms": 10.97,
+      "ft_mean_ms": 23.4,
+      "ft_stddev_ms": 26.47,
+      "ft_p50_ms": 22.26,
+      "ft_p95_ms": 44.6,
+      "ft_p99_ms": 178.37,
+      "ft_p999_ms": 227.07,
+      "ft_max_ms": 367.99,
+      "over_18ms_pct": 50.53,
+      "over_25ms_pct": 22.61,
+      "over_33ms_pct": 22.5,
+      "over_50ms_pct": 3.49,
+      "over_100ms_count": 68,
+      "est_speed_pct_vs_60fps": 71.22
+    }
+  },
+  "files": {
+    "frames_csv": "/home/ersi/.gemini/antigravity-cli/brain/44d6f67c-e046-40ac-a06b-414987de6bcf/scratch/bench_mk7/runs/stress_toad_15m_frames.csv",
+    "telemetry_csv": "/home/ersi/.gemini/antigravity-cli/brain/44d6f67c-e046-40ac-a06b-414987de6bcf/scratch/bench_mk7/runs/stress_toad_15m_telemetry.csv"
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "label": "smoke_check",
+  "pid": "23057",
+  "layer": "699da43 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity](BLAST)#2427",
+  "elapsed_s": 15.07,
+  "frame_stats": {
+    "frame_count": 603,
+    "elapsed_s": 15.067,
+    "presented_fps": 40.02,
+    "mean_fps_from_ft": 39.16,
+    "low1_fps": 1.48,
+    "low1_p99_fps": 29.8,
+    "ft_min_ms": 10.99,
+    "ft_mean_ms": 25.54,
+    "ft_stddev_ms": 108.81,
+    "ft_p50_ms": 11.19,
+    "ft_p95_ms": 33.45,
+    "ft_p99_ms": 33.56,
+    "ft_p999_ms": 1572.86,
+    "ft_max_ms": 2062.85,
+    "over_18ms_pct": 48.26,
+    "over_25ms_pct": 13.76,
+    "over_33ms_pct": 13.76,
+    "over_50ms_pct": 0.66,
+    "over_100ms_count": 3,
+    "est_speed_pct_vs_60fps": 66.7
+  },
+  "refresh_ns_histogram": {
+    "11111111": 7,
+    "16666667": 5
+  },
+  "logcat_counts": {
+    "shader_save_dump_err": 1,
+    "shader_save_raw_err": 2,
+    "shader_append_err": 2,
+    "shader_load_msgs": 0,
+    "sf_mode_changes": 19,
+    "sf_to_60hz": 9,
+    "sf_to_90hz": 10,
+    "sound_empty_events_in_window": 0,
+    "sound_empty_game_counter": 0,
+    "fatal_crashes": 0
+  },
+  "telemetry_samples": 3,
+  "telemetry_summary": {
+    "cpu_pct_of_1core": {
+      "min": 180.0,
+      "max": 206.1,
+      "mean": 193.05,
+      "start": 180.0,
+      "end": 206.1
+    },
+    "cpu_pct_of_8cores": {
+      "min": 22.5,
+      "max": 25.8,
+      "mean": 24.15,
+      "start": 22.5,
+      "end": 25.8
+    },
+    "cpu0_mhz": {
+      "min": 1632.0,
+      "max": 2002.0,
+      "mean": 1878.67,
+      "start": 2002.0,
+      "end": 2002.0
+    },
+    "cpu6_mhz": {
+      "min": 1440.0,
+      "max": 2400.0,
+      "mean": 1792.0,
+      "start": 1536.0,
+      "end": 1440.0
+    },
+    "pss_mib": {
+      "min": 730.9,
+      "max": 737.4,
+      "mean": 733.57,
+      "start": 737.4,
+      "end": 732.4
+    },
+    "rss_mib": {
+      "min": 812.4,
+      "max": 818.8,
+      "mean": 815.03,
+      "start": 818.8,
+      "end": 813.9
+    },
+    "native_heap_mib": {
+      "min": 574.2,
+      "max": 576.2,
+      "mean": 574.87,
+      "start": 574.2,
+      "end": 576.2
+    },
+    "dalvik_heap_mib": null,
+    "mem_avail_mib": {
+      "min": 982.2,
+      "max": 1012.5,
+      "mean": 995.83,
+      "start": 1012.5,
+      "end": 982.2
+    },
+    "big_c": {
+      "min": 46.0,
+      "max": 47.0,
+      "mean": 46.33,
+      "start": 47.0,
+      "end": 46.0
+    },
+    "little_c": {
+      "min": 44.0,
+      "max": 45.0,
+      "mean": 44.33,
+      "start": 45.0,
+      "end": 44.0
+    },
+    "g3d_gpu_c": {
+      "min": 43.0,
+      "max": 43.0,
+      "mean": 43.0,
+      "start": 43.0,
+      "end": 43.0
+    },
+    "isp_c": {
+      "min": 43.0,
+      "max": 44.0,
+      "mean": 43.33,
+      "start": 43.0,
+      "end": 43.0
+    },
+    "bat_c": {
+      "min": 27.8,
+      "max": 27.9,
+      "mean": 27.87,
+      "start": 27.8,
+      "end": 27.9
+    },
+    "bat_pct": {
+      "min": 87,
+      "max": 87,
+      "mean": 87.0,
+      "start": 87,
+      "end": 87
+    },
+    "thermal_status": {
+      "min": 0,
+      "max": 0,
+      "mean": 0.0,
+      "start": 0,
+      "end": 0
+    }
+  },
+  "per_minute": {
+    "0": {
+      "frame_count": 603,
+      "elapsed_s": 60.0,
+      "presented_fps": 10.05,
+      "mean_fps_from_ft": 39.16,
+      "low1_fps": 1.48,
+      "low1_p99_fps": 29.8,
+      "ft_min_ms": 10.99,
+      "ft_mean_ms": 25.54,
+      "ft_stddev_ms": 108.81,
+      "ft_p50_ms": 11.19,
+      "ft_p95_ms": 33.45,
+      "ft_p99_ms": 33.56,
+      "ft_p999_ms": 1572.86,
+      "ft_max_ms": 2062.85,
+      "over_18ms_pct": 48.26,
+      "over_25ms_pct": 13.76,
+      "over_33ms_pct": 13.76,
+      "over_50ms_pct": 0.66,
+      "over_100ms_count": 3,
+      "est_speed_pct_vs_60fps": 16.75
+    }
+  },
+  "files": {
+    "frames_csv": "/home/ersi/.gemini/antigravity-cli/brain/44d6f67c-e046-40ac-a06b-414987de6bcf/scratch/bench_mk7/runs/smoke_check_frames.csv",
+    "telemetry_csv": "/home/ersi/.gemini/antigravity-cli/brain/44d6f67c-e046-40ac-a06b-414987de6bcf/scratch/bench_mk7/runs/smoke_check_telemetry.csv"
+  }
+}
