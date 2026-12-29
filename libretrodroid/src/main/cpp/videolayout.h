@@ -53,8 +53,15 @@ public:
 
     void updateViewportAlignment(unsigned int viewportAlignment);
 
+    static constexpr int SCALE_MODE_ORIGINAL = 0;
+    static constexpr int SCALE_MODE_STRETCH = 1;
+    static constexpr int SCALE_MODE_FILL = 2;
+
     // Fills the whole viewport, ignoring the picture's own shape (the "Stretch" screen size).
     void updateStretch(bool stretch);
+
+    // 0 = Original (fit), 1 = Stretch, 2 = Fill (crop-to-fill preserving aspect ratio).
+    void updateScaleMode(int mode);
 
     void updateRotation(float rotation);
 
@@ -178,7 +185,7 @@ private:
     bool bottomLeftOrigin = false;
     float rotation = 0.0F;
     float aspectRatio = 1;
-    bool stretch = false;
+    int scaleMode = SCALE_MODE_ORIGINAL;
     Rect viewportRect = Rect(0.0F, 0.0F, 1.0F, 1.0F);
 
     unsigned screenWidth = 0;

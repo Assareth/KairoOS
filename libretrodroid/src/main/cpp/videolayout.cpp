@@ -54,8 +54,15 @@ void VideoLayout::updateForegroundVertices() {
 
     float scaleX = viewportRect.getWidth();
     float scaleY = viewportRect.getHeight();
-    if (stretch) {
+    if (scaleMode == SCALE_MODE_STRETCH) {
         // The "Stretch" screen size: keep the whole viewport on both axes.
+    } else if (scaleMode == SCALE_MODE_FILL) {
+        // The "Fill" screen size: fill the whole viewport while preserving aspect ratio (symmetric crop).
+        if (contentAspect > screenAspect) {
+            scaleX *= contentAspect / screenAspect;
+        } else {
+            scaleY *= screenAspect / contentAspect;
+        }
     } else if (contentAspect > screenAspect) {
         scaleY *= screenAspect / contentAspect;
     } else {
@@ -65,7 +72,7 @@ void VideoLayout::updateForegroundVertices() {
     float viewportXOffset = (viewportRect.getX() * 2.0f) - (1.0F - viewportRect.getWidth());
     float viewportYOffset = (viewportRect.getY() * 2.0f) - (1.0F - viewportRect.getHeight());
 
-    float emptyVerticalSpace = viewportRect.getHeight() - scaleY;
+    float emptyVerticalSpace = std::max(0.0F, viewportRect.getHeight() - scaleY);
     switch (viewportAlignment) {
         case V_ALIGN_TOP:
             viewportYOffset -= emptyVerticalSpace;
@@ -200,8 +207,12 @@ void VideoLayout::updateViewportAlignment(unsigned int viewportAlignment) {
 }
 
 void VideoLayout::updateStretch(bool stretch) {
-    if (this->stretch == stretch) return;
-    this->stretch = stretch;
+    updateScaleMode(stretch ? SCALE_MODE_STRETCH : SCALE_MODE_ORIGINAL);
+}
+
+void VideoLayout::updateScaleMode(int mode) {
+    if (this->scaleMode == mode) return;
+    this->scaleMode = mode;
     updateBuffers();
 }
 

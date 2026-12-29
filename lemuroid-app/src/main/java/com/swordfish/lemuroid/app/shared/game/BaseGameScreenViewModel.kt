@@ -13,6 +13,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.GameplayOverlayMode
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckGameplayController
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import com.swordfish.lemuroid.app.shared.GameMenuContract
@@ -207,6 +209,56 @@ class BaseGameScreenViewModel(
             isHardcoreActive = { achievements.isHardcoreEnforced },
         )
 
+    val retroDeckGameplay =
+        RetroDeckGameplayController(
+            appContext = appContext,
+            system = system,
+            game = game,
+            scope = viewModelScope,
+            onApplyScaleMode = { mode -> retroGameView.applyScaleModeOverride(mode.key) },
+            onClearAllPhysicalInputs = { inputs.clearAllPhysicalInputs() },
+            onSetEmulationHeld = { held -> retroGameView.retroGameView?.emulationHeld = held },
+        )
+
+    val gameInfo: Game get() = game
+    val systemInfo: GameSystem get() = system
+    val coreConfigInfo: SystemCoreConfig get() = systemCoreConfig
+
+    private val _audioEnabled = MutableStateFlow(true)
+    val audioEnabled: StateFlow<Boolean> = _audioEnabled.asStateFlow()
+
+    init {
+        inputs.keyEventInterceptor = retroDeckGameplay::interceptControllerKeyEvent
+        inputs.rightStickInterceptor = retroDeckGameplay::interceptRightStickMotion
+        inputs.overlayMenuInterceptActive = { retroDeckGameplay.overlayMode.value != GameplayOverlayMode.NONE }
+        inputs.onOpenRetroDeckQuickMenu = { openQuickMenu() }
+    }
+
+    fun openQuickMenu() {
+        if (loadingState.value) return
+        if (!canOpenPauseMenu()) return
+        if (retroDeckGameplay.overlayMode.value == GameplayOverlayMode.QUICK_MENU) {
+            retroDeckGameplay.setOverlayMode(GameplayOverlayMode.NONE)
+        } else {
+            retroDeckGameplay.setOverlayMode(GameplayOverlayMode.QUICK_MENU)
+        }
+    }
+
+    fun openFullEmulatorMenu() {
+        if (loadingState.value) return
+        retroDeckGameplay.setOverlayMode(GameplayOverlayMode.NONE)
+        viewModelScope.launch {
+            sideEffects.showMenu(tilt, inputs)
+        }
+    }
+
+    fun setAudioEnabled(enabled: Boolean) {
+        _audioEnabled.value = enabled
+        retroGameView.retroGameView?.audioEnabled = enabled
+    }
+
+    fun isStatesSupported(): Boolean = statesSupported
+
     val loadingState = MutableStateFlow(false)
     private val _frameSpeed = MutableStateFlow(1)
     val frameSpeed: StateFlow<Int> = _frameSpeed.asStateFlow()
@@ -293,6 +345,8 @@ class BaseGameScreenViewModel(
                 GLRetroView.FAST_FORWARD_AUDIO_KEEP_PITCH,
             )
         result.frameSpeed = _frameSpeed.value
+        result.audioEnabled = _audioEnabled.value
+        retroGameView.applyScaleModeOverride(retroDeckGameplay.config.value.scaleMode.key)
         cheats.applyWhenReady()
         viewModelScope.launch {
             gameData.quickSaveData?.let {
@@ -615,13 +669,14 @@ class BaseGameScreenViewModel(
 
     /** Opens the pause menu on system Back if the touch Menu button was hidden, otherwise asks to exit. */
     fun onSystemBackPressed() {
+        if (retroDeckGameplay.overlayMode.value != GameplayOverlayMode.NONE) {
+            retroDeckGameplay.setOverlayMode(GameplayOverlayMode.NONE)
+            return
+        }
         if (touchMenuHidden.value) {
-            if (loadingState.value) return
-            viewModelScope.launch {
-                sideEffects.showMenu(tilt, inputs)
-            }
+            openQuickMenu()
         } else {
-            askToExit()
+            openQuickMenu()
         }
     }
 
@@ -724,6 +779,7 @@ class BaseGameScreenViewModel(
         owner.lifecycle.addObserver(achievements)
         owner.lifecycle.addObserver(touchControls)
         owner.lifecycle.addObserver(rewind)
+        owner.lifecycle.addObserver(retroDeckGameplay)
     }
 
     fun sendKeyEvent(

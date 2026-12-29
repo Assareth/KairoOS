@@ -73,6 +73,7 @@ public:
     void updateViewportSize(Rect viewportRect);
     void updateViewportAlignment(unsigned int viewportAlignment);
     void updateStretch(bool stretch);
+    void updateScaleMode(int scaleMode);
     void updateScreenRegions(const std::vector<VideoLayout::ScreenRegion>& regions);
     void updateImmersiveBackgroundVisible(bool visible);
     void updateRendererSize(unsigned width, unsigned height);

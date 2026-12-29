@@ -94,6 +94,12 @@ class GameViewModelInput(
     private val keyEventsFlow: MutableSharedFlow<KeySnapshot> = MutableSharedFlow(extraBufferCapacity = 64)
     private val motionEventsFlow: MutableSharedFlow<MotionSnapshot> = MutableSharedFlow(extraBufferCapacity = 64)
 
+    /** Optional RetroDeck gameplay hooks (shortcuts, Virtual Stylus, key capture). */
+    var keyEventInterceptor: ((keyCode: Int, action: Int, repeatCount: Int) -> Boolean)? = null
+    var rightStickInterceptor: ((rightX: Float, rightY: Float) -> Boolean)? = null
+    var overlayMenuInterceptActive: () -> Boolean = { false }
+    var onOpenRetroDeckQuickMenu: (() -> Unit)? = null
+
     fun getAllTiltConfigurations(): List<TiltConfiguration> {
         return controllerConfigsState.value[0]
             ?.tiltConfigurations
@@ -139,7 +145,10 @@ class GameViewModelInput(
 
         retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_DPAD, xVal, yVal, port)
         retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, xVal, yVal, port)
-        retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, event.z, event.rz, port)
+        val rightConsumed = port == 0 && (rightStickInterceptor?.invoke(event.z, event.rz) == true)
+        if (!rightConsumed) {
+            retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, event.z, event.rz, port)
+        }
     }
 
     private fun sendSeparateMotionEvents(
@@ -156,7 +165,10 @@ class GameViewModelInput(
             }
         retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_DPAD, dpadX, dpadY, port)
         retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, event.x, event.y, port)
-        retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, event.z, event.rz, port)
+        val rightConsumed = port == 0 && (rightStickInterceptor?.invoke(event.z, event.rz) == true)
+        if (!rightConsumed) {
+            retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, event.z, event.rz, port)
+        }
     }
 
     fun sendKeyEvent(
@@ -164,6 +176,17 @@ class GameViewModelInput(
         event: KeyEvent,
     ): Boolean {
         val device = event.device ?: return false
+        // When an in-game RetroDeck Compose overlay (Quick Menu / Editor) is open, let Compose focus receive D-pad/A/B keys.
+        if (overlayMenuInterceptActive()) {
+            // Still allow key capture if active inside the overlay
+            if (keyEventInterceptor?.invoke(keyCode, event.action, event.repeatCount) == true) {
+                return true
+            }
+            return false
+        }
+        if (keyEventInterceptor?.invoke(keyCode, event.action, event.repeatCount) == true) {
+            return true
+        }
         if (InputKey(keyCode) in device.getInputClass().getInputKeys()) {
             val snapshot = KeySnapshot(device, event.action, keyCode, event.repeatCount)
             if (!keyEventsFlow.tryEmit(snapshot)) {
@@ -175,6 +198,7 @@ class GameViewModelInput(
     }
 
     fun sendMotionEvent(event: MotionEvent): Boolean {
+        if (overlayMenuInterceptActive()) return false
         val isJoystick = (event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
         val isGamepad = (event.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
         if (!isJoystick && !isGamepad) return false
@@ -196,6 +220,21 @@ class GameViewModelInput(
             scope.launch { motionEventsFlow.emit(snapshot) }
         }
         return true
+    }
+
+    /** Releases every held button, turbo job, and analog axis to prevent stuck inputs on disconnect/pause. */
+    fun clearAllPhysicalInputs() {
+        stopAllTurbo()
+        val view = retroGameView.retroGameView
+        heldKeys.toList().forEach { (port, keyCode) ->
+            view?.sendKeyEvent(KeyEvent.ACTION_UP, keyCode, port)
+        }
+        heldKeys.clear()
+        for (port in 0..3) {
+            view?.sendMotionEvent(MOTION_SOURCE_DPAD, 0f, 0f, port)
+            view?.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, 0f, 0f, port)
+            view?.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f, port)
+        }
     }
 
     fun getEnabledInputDevices(): Flow<List<InputDevice>> {
@@ -333,7 +372,7 @@ class GameViewModelInput(
 
                 if (port == 0) {
                     if (bindKeyCode == KeyEvent.KEYCODE_BUTTON_MODE && action == KeyEvent.ACTION_DOWN) {
-                        sideEffects.showMenu(tilt, this)
+                        onOpenRetroDeckQuickMenu?.invoke() ?: sideEffects.showMenu(tilt, this)
                         return@safeCollect
                     }
 
@@ -346,7 +385,8 @@ class GameViewModelInput(
                     shortcuts[device]?.forEach { shortcut ->
                         if (shortcut.keys.isNotEmpty() && pressedKeys.containsAll(shortcut.keys)) {
                             when (shortcut.type) {
-                                GameShortcutType.MENU -> sideEffects.showMenu(tilt, this)
+                                GameShortcutType.MENU ->
+                                    onOpenRetroDeckQuickMenu?.invoke() ?: sideEffects.showMenu(tilt, this)
                                 GameShortcutType.QUICK_LOAD -> sideEffects.loadQuickSave()
                                 GameShortcutType.QUICK_SAVE -> sideEffects.saveQuickSave()
                                 GameShortcutType.TOGGLE_FAST_FORWARD -> sideEffects.toggleFastForward()

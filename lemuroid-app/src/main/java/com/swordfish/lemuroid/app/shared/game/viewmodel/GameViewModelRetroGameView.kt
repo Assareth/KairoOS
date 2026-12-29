@@ -426,6 +426,12 @@ class GameViewModelRetroGameView(
             .collect { handleRetroViewError(it) }
     }
 
+    /** Applies a RetroDeck scale mode live without restarting or reloading the core. */
+    fun applyScaleModeOverride(scaleKey: String) {
+        currentScreenSize = scaleKey
+        retroGameView?.aspectRatioOverride = ScreenSize.ratioOf(scaleKey, system.id.dbname)
+    }
+
     /** Applies a screen filter chosen in the game menu (for example one for this game only). */
     private suspend fun updateScreenFilter() {
         val game = currentGame ?: return
@@ -675,9 +681,9 @@ class GameViewModelRetroGameView(
 
         private val SIDEWAYS_LAYOUTS =
             mapOf(
-                "citra_layout_option" to ("Default Top-Bottom Screen" to "Large Screen, Small Screen"),
-                // The DS stays stacked sideways too: the console shell cuts the big main screen and the small
-                // other one out of the stacked picture (ScreenSpecs), so filters and Swap work on both cores.
+                // Keep both 3DS and DS in canonical stacked orientation so RetroDeck's GPU multi-quad
+                // engine composes all 4 Dynamic Dual Screen layouts cleanly with zero core reloads.
+                "citra_layout_option" to ("Default Top-Bottom Screen" to "Default Top-Bottom Screen"),
                 "melonds_screen_layout1" to ("top-bottom" to "top-bottom"),
                 "desmume_screens_layout" to ("top/bottom" to "top/bottom"),
             )

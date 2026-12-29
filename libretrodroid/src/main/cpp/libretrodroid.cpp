@@ -337,7 +337,13 @@ void LibretroDroid::recreateVideoSurfaceLocked() {
         video->updateScreenRegions(screenRegions);
     }
     video->updateImmersiveBackgroundVisible(immersiveBackgroundVisible);
-    video->updateStretch(aspectRatioOverride == 0.0F);
+    int initialScaleMode = VideoLayout::SCALE_MODE_ORIGINAL;
+    if (aspectRatioOverride == 0.0F) {
+        initialScaleMode = VideoLayout::SCALE_MODE_STRETCH;
+    } else if (aspectRatioOverride <= -1.5F) {
+        initialScaleMode = VideoLayout::SCALE_MODE_FILL;
+    }
+    video->updateScaleMode(initialScaleMode);
     video->updateAspectRatio(getAspectRatio());
 
     if (Environment::getInstance().getHwContextReset() != nullptr) {
@@ -838,7 +844,13 @@ float LibretroDroid::getAspectRatio() {
 
 void LibretroDroid::refreshAspectRatio() {
     if (!video) return;
-    video->updateStretch(aspectRatioOverride == 0.0F);
+    int scaleMode = VideoLayout::SCALE_MODE_ORIGINAL;
+    if (aspectRatioOverride == 0.0F) {
+        scaleMode = VideoLayout::SCALE_MODE_STRETCH;
+    } else if (aspectRatioOverride <= -1.5F) {
+        scaleMode = VideoLayout::SCALE_MODE_FILL;
+    }
+    video->updateScaleMode(scaleMode);
     video->updateAspectRatio(getAspectRatio());
 }
 

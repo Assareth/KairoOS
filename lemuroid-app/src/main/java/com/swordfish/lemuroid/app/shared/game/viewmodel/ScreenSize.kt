@@ -18,10 +18,11 @@ object ScreenSize {
     /** Where a console with [hasOwnConsoleSetting] keeps its Screen size. */
     fun consolePreferenceKey(systemId: String): String = "pref_key_screen_size_console_$systemId"
 
-    /** Below 0: the game's own shape. 0: stretched over the whole screen area. Above 0: width / height. */
+    /** Below -1.5: crop-to-fill preserving aspect. -1: game's own shape. 0: stretched. Above 0: width / height. */
     fun ratioOf(value: String): Float =
         when (value) {
             "stretch" -> 0f
+            "fill" -> -2f
             "4_3" -> 4f / 3f
             "16_9" -> 16f / 9f
             "3_2" -> 3f / 2f

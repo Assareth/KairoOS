@@ -305,6 +305,11 @@ void Video::updateStretch(bool stretch) {
     isDirty = true;
 }
 
+void Video::updateScaleMode(int scaleMode) {
+    videoLayout.updateScaleMode(scaleMode);
+    isDirty = true;
+}
+
 void Video::updateScreenRegions(const std::vector<VideoLayout::ScreenRegion>& regions) {
     videoLayout.updateScreenRegions(regions);
     isDirty = true;
