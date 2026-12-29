@@ -265,7 +265,7 @@ private:
     std::unordered_map<unsigned int, unsigned int> controllerTypes_;
 
     std::atomic<bool> abortRequested_ { false };
-    std::mutex coreLock;
+    mutable std::mutex coreLock;
     CorePerfTracker perfTracker_;
 
     std::unique_ptr<Core> core;

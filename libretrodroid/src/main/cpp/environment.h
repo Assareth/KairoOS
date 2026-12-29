@@ -27,6 +27,7 @@
 #include <EGL/egl.h>
 #include <unordered_map>
 #include <array>
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -189,7 +190,7 @@ private:
 
     mutable std::mutex variablesMutex_;
     std::unordered_map<std::string, struct Variable> variables;
-    bool dirtyVariables = false;
+    std::atomic<bool> dirtyVariables { false };
 
     std::vector<std::vector<struct Controller>> controllers;
 

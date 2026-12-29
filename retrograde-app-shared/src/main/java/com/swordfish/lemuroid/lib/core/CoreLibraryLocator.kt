@@ -174,6 +174,7 @@ object CoreLibraryLocator {
         withCrossProcessCoreLock(directoriesManager) {
             deleteOutdatedCores(directoriesManager)
             val file = getDownloadedCoreFile(directoriesManager, coreID)
+            DownloadVerifier.invalidateCoreCache(file)
             if (!file.exists()) return@withCrossProcessCoreLock false
             runCatching { file.setWritable(true, true) }
             file.delete()

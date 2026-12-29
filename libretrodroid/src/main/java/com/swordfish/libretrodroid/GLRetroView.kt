@@ -187,8 +187,11 @@ class GLRetroView(
 
     private val openGLESVersion: Int
 
+    @Volatile
     private var isGameLoaded = false
     private val virtualFilesTransferred = AtomicBoolean(false)
+
+    @Volatile
     private var isEmulationReady = false
     private var isAborted = false
     private val isDestroyed = AtomicBoolean(false)
@@ -382,7 +385,15 @@ class GLRetroView(
             }
 
         if (position != null) {
-            LibretroDroid.onTouchEvent(position.x, position.y)
+            if (Thread.currentThread().name.startsWith("GLThread")) {
+                LibretroDroid.onTouchEvent(position.x, position.y)
+            } else {
+                queueEvent {
+                    if (!isDestroyed.get()) {
+                        LibretroDroid.onTouchEvent(position.x, position.y)
+                    }
+                }
+            }
         }
 
         return true
@@ -537,8 +548,15 @@ class GLRetroView(
     }
 
     fun updateVariables(vararg variables: Variable) {
-        variables.forEach {
-            LibretroDroid.updateVariable(it)
+        val copy = variables.copyOf()
+        if (Thread.currentThread().name.startsWith("GLThread")) {
+            copy.forEach { LibretroDroid.updateVariable(it) }
+        } else {
+            queueEvent {
+                if (!isDestroyed.get()) {
+                    copy.forEach { LibretroDroid.updateVariable(it) }
+                }
+            }
         }
     }
 
@@ -756,6 +774,7 @@ class GLRetroView(
             gl: GL10,
             config: EGLConfig,
         ) = catchExceptions {
+            if (isDestroyed.get()) return@catchExceptions
             applyGLThreadPriority()
             if (isGameLoaded) {
                 // EGL context was lost and recreated while the game remained loaded: rebuild GL state
@@ -764,22 +783,29 @@ class GLRetroView(
             } else {
                 initializeCore()
             }
+            val wasAlreadyCreated = surfaceCreatedState.value
             surfaceCreatedState.value = true
-            retroGLEventsSubject.tryEmit(GLRetroEvents.SurfaceCreated)
+            // First creation is emitted via surfaceCreatedState in getGLRetroEvents() merge.
+            if (wasAlreadyCreated) {
+                retroGLEventsSubject.tryEmit(GLRetroEvents.SurfaceCreated)
+            }
         }
     }
 
     // These functions are called from the GL thread.
     private fun initializeCore() =
         catchExceptions {
-            if (isGameLoaded) return@catchExceptions
+            if (isGameLoaded || isDestroyed.get()) return@catchExceptions
             when {
                 data.gameFilePath != null -> loadGameFromPath(data.gameFilePath!!)
                 data.gameFileBytes != null -> loadGameFromBytes(data.gameFileBytes!!)
                 data.gameVirtualFiles.isNotEmpty() -> loadGameFromVirtualFiles(data.gameVirtualFiles)
             }
             data.saveRAMState?.let {
-                LibretroDroid.unserializeSRAM(data.saveRAMState)
+                val restored = LibretroDroid.unserializeSRAM(it)
+                if (!restored) {
+                    Log.w(TAG_LOG, "Failed to restore initial SRAM (${it.size} bytes)")
+                }
                 data.saveRAMState = null
             }
             data.rtcState?.let {
@@ -795,6 +821,10 @@ class GLRetroView(
         }
 
     private fun loadGameFromVirtualFiles(virtualFiles: List<VirtualFile>) {
+        if (!virtualFilesTransferred.compareAndSet(false, true)) {
+            Log.w(TAG_LOG, "Virtual files already transferred or closed; skipping loadGameFromVirtualFiles")
+            return
+        }
         val detachedVirtualFiles = ArrayList<DetachedVirtualFile>(virtualFiles.size)
         try {
             for (vf in virtualFiles) {
@@ -804,10 +834,9 @@ class GLRetroView(
             detachedVirtualFiles.forEach { detached ->
                 runCatching { android.os.ParcelFileDescriptor.adoptFd(detached.fileDescriptor).close() }
             }
-            closeUndetachedVirtualFiles()
+            virtualFiles.forEach { vf -> runCatching { vf.fileDescriptor.close() } }
             throw e
         }
-        virtualFilesTransferred.set(true)
         LibretroDroid.loadGameFromVirtualFiles(detachedVirtualFiles)
     }
 

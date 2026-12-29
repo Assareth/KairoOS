@@ -749,6 +749,7 @@ void LibretroDroid::pause() {
 }
 
 int64_t LibretroDroid::getTargetFrameDurationNanos() const {
+    std::lock_guard<std::mutex> lock(coreLock);
     const double fps = contentFps > 0.0 ? contentFps : 60.0;
     const double speed = static_cast<double>(std::max(1u, frameSpeed));
     const double effectiveFps = fps * speed;

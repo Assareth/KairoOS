@@ -59,9 +59,13 @@ object RetroDeckSoundEffects {
                                 .build(),
                         )
                         .build()
-                pool.setOnLoadCompleteListener { _, sampleId, status ->
+                pool.setOnLoadCompleteListener { loadedPool, sampleId, status ->
                     if (status == 0) {
-                        loadedSampleIds[sampleId] = true
+                        synchronized(lock) {
+                            if (soundPool === loadedPool) {
+                                loadedSampleIds[sampleId] = true
+                            }
+                        }
                     }
                 }
                 val dir = File(appContext.cacheDir, SFX_DIR_NAME).apply { mkdirs() }
@@ -83,9 +87,18 @@ object RetroDeckSoundEffects {
                             tmpFile.delete()
                         }
                     }
+                    val stillActive =
+                        synchronized(lock) {
+                            initialized.get() && soundPool === pool
+                        }
+                    if (!stillActive) return@execute
                     val sampleId = pool.load(wavFile.absolutePath, 1)
                     if (sampleId != 0) {
-                        sampleIds[sfx] = sampleId
+                        synchronized(lock) {
+                            if (initialized.get() && soundPool === pool) {
+                                sampleIds[sfx] = sampleId
+                            }
+                        }
                     }
                 }
             }.onFailure {

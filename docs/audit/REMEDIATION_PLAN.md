@@ -2,7 +2,7 @@
 
 **Basato integralmente su:** [FULL_REPOSITORY_AUDIT.md](FULL_REPOSITORY_AUDIT.md)  
 **Baseline Git di partenza:** `188dde59` (`tag: checkpoint-kairo-pacing-adpf-stable`)  
-**Stato attuale:** Wave 1 parziale: `G01`–`G05`, `G07`, `G10` completati (automatico, locali, nessun push); `G06`, `G08`, `G09` in attesa di decisioni progettuali.
+**Stato attuale:** **Wave 1 completata (automatico, locale, nessun push)** — `G01`–`G10` + hardening post-review. Tutte le verifiche su `SM-A336B` restano `pending-device`. **Wave 2 non iniziata.**
 
 ### Registro Avanzamento Wave 1
 
@@ -18,6 +18,7 @@
 | **G08** | `Completato (automatico)` | `checkpoint-fix-g08-core-integrity-updater` | `retrodeck-gradle :retrograde-app-shared:testDebugUnitTest :lemuroid-app-ext-free:compileDebugKotlin :lemuroid-app:testFreeDynamicDebugUnitTest` = `BUILD SUCCESSFUL` (`103/103` incl. `DownloadVerifierCacheTest` `2/2`, `90/90` incl. `AppUpdaterReleasePickTest` `4/4`, 0 fail/err/skip); piano migrazione `applicationId` in `MIGRATION_PLAN_APPLICATION_ID.md` | `pending-device` (verifica rifiuto offline core corrotto su `SM-A336B`) |
 | **G09** | `Completato (automatico)` | `checkpoint-fix-g09-gameplay-editors-noblur` | `retrodeck-gradle` 5 moduli = `BUILD SUCCESSFUL` (`290/290` JVM: `lemuroid-app` 92 incl. `G09EditorsAndNoBlurTest` `2/2`, `retrograde-app-shared` 103, `libretrodroid` 1, `retrograde-util` 7, `lemuroid-touchinput` 87) | `pending-device` (drag touch/mini-screen e verifica visiva no-blur su `SM-A336B`) |
 | **G10** | `Completato (automatico)` | `checkpoint-fix-g10-launcher-ux-bg-sfx` | Verificato insieme a G07 in `retrodeck-gradle :lemuroid-app:testFreeDynamicDebugUnitTest` (`89/89`, incl. `RetroDeckSoundEffectsAndUxTest` `4/4`, 0 fail/err/skip); commit e tag separati | `pending-device` (D-pad/A/B/tap Home → scheda → Gioca; wakeup background con `:game` attivo; `dumpsys media.audio_flinger`) |
+| **Hardening Review W1** | `Completato (automatico)` | `checkpoint-fix-wave1-review-races` | Revisione indipendente `188dde59..b12c0ae8`: risolti UAF/data race `Audio` (`streamLifecycleMutex_` + `rebuildCv_`), `onTouchEvent`/`updateVariables` via `queueEvent`, `@Volatile` + `isDestroyed` + CAS `virtualFilesTransferred` + dedup `SurfaceCreated` + log `unserializeSRAM`, race `init`/`release` `SoundPool`, `dirtyVariables` atomico, lock `coreLock` in `getTargetFrameDurationNanos`, invalidazione cache su `deleteDownloadedCore`. `retrodeck-gradle` NDK (`arm64-v8a`+`armeabi-v7a`) + JVM (`290/290`: `1+103+92+7+87`) = `BUILD SUCCESSFUL`; Python `3/3`; GLSL static check `17/17` OK | `pending-device` (`requestBackgroundSave` su `onStop` con `GLThread` in pausa, `Activity.recreate()` su ROM OEM, `Audio` BT reconnect, `glslangValidator`/C++ runtime su device/host con `libstdc++-dev`) |
 
 ---
 

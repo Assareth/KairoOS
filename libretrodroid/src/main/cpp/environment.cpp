@@ -621,9 +621,9 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
             return environment_handle_set_variables(static_cast<const struct retro_variable*>(data));
 
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE: {
-            LOGD("Called RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE. Is dirty?: %d", dirtyVariables);
-            *((bool*) data) = dirtyVariables;
-            dirtyVariables = false;
+            const bool wasDirty = dirtyVariables.exchange(false, std::memory_order_acq_rel);
+            LOGD("Called RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE. Is dirty?: %d", wasDirty);
+            *((bool*) data) = wasDirty;
             return true;
         }
 

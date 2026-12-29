@@ -20,6 +20,7 @@
 
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <mutex>
 #include <unistd.h>
 #include <oboe/Oboe.h>
@@ -190,9 +191,11 @@ private:
     int64_t lastGrowthFrame = 0;
     int32_t maxTempStereoFrames = 0;
 
+    std::mutex streamLifecycleMutex_;
+    std::condition_variable rebuildCv_;
     std::mutex writeMutex_;
     std::atomic<bool> closing_ { false };
-    std::atomic<bool> streamRebuilding_ { false };
+    bool streamRebuilding_ = false;
 
     std::unique_ptr<oboe::LatencyTuner> latencyTuner = nullptr;
     // Must stay declared LAST (and explicitly closed in ~Audio()) so onAudioReady() stops before
