@@ -24,15 +24,6 @@ KAIRO turns an Android phone paired with a telescopic controller (GameSir G8/X2,
 
 It pairs a lightweight Jetpack Compose interface tuned for mid-range hardware (Samsung Galaxy A33 5G reference target) with the 35-system, 52-core emulation stack, RetroAchievements integration, cheats engine, and save manager created by [Shahrukh Maniyar](https://github.com/shahrukhmaniyar) in [Arcadune](https://github.com/shahrukhmaniyar/Arcadune).
 
-<p align="center">
-  <img src="docs/screenshots/kairo-home.png" alt="KAIRO Home screen in landscape with cover carousel, dynamic backdrop, and info panel" width="49%" />
-  <img src="docs/screenshots/kairo-settings.png" alt="KAIRO Settings screen showing built-in themes and launcher options" width="49%" />
-</p>
-
-<p align="center">
-  <sub><b>Left:</b> Landscape Home with dynamic cover atmosphere, horizontal carousel, detail panel, and dock. &nbsp;<b>Right:</b> Settings with Kairo Ocean, Abyssal Indigo, and Glacier Slate (AMOLED).</sub>
-</p>
-
 ---
 
 ## Development Status
