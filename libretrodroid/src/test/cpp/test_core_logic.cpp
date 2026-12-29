@@ -167,8 +167,14 @@ KAIRO_TEST(vfs_virtual_handles_have_independent_offsets_and_close_once) {
     ASSERT_TRUE(h2 != nullptr);
 
     ASSERT_EQ(static_cast<int64_t>(payloadLen), VFS::size(h1));
-    ASSERT_EQ(static_cast<int64_t>(10), VFS::seek(h1, 10, RETRO_VFS_SEEK_POSITION_START));
+    // Match retro_vfs_file_seek_impl / rfseek contract: 0 on success, -1 on error; tell() gives offset.
+    ASSERT_EQ(static_cast<int64_t>(0), VFS::seek(h1, 0, RETRO_VFS_SEEK_POSITION_END));
+    ASSERT_EQ(static_cast<int64_t>(payloadLen), VFS::tell(h1));
+    ASSERT_EQ(static_cast<int64_t>(0), VFS::seek(h1, 10, RETRO_VFS_SEEK_POSITION_START));
+    ASSERT_EQ(static_cast<int64_t>(10), VFS::tell(h1));
     ASSERT_EQ(static_cast<int64_t>(0), VFS::tell(h2));
+    ASSERT_EQ(static_cast<int64_t>(-1), VFS::seek(h1, -1, RETRO_VFS_SEEK_POSITION_START));
+    ASSERT_EQ(static_cast<int64_t>(10), VFS::tell(h1));
 
     char buf1[4]{};
     char buf2[4]{};

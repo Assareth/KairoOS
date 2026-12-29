@@ -137,7 +137,10 @@ int64_t VFS::seek(struct retro_vfs_file_handle *stream, int64_t offset, int seek
                 return -1;
             }
             it->second = target;
-            return target;
+            // Match libretro-common/vfs_implementation.c (and fseeko/rfseek callers such as
+            // Azahar FileUtil::GetSize/IOFile::Seek): return 0 on success and -1 on error,
+            // NOT the new byte offset (callers query tell() for the position).
+            return 0;
         }
     }
     return retro_vfs_file_seek_impl(stream, offset, seek_position);
