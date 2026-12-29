@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="LemuroidMaterialTheme" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="LemuroidMaterialTheme.Base" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/md_theme_dark_primary</item>
         <item name="colorOnPrimary">@color/md_theme_dark_onPrimary</item>
         <item name="colorPrimaryContainer">@color/md_theme_dark_primaryContainer</item>
@@ -33,6 +33,10 @@
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="elevationOverlayColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="LemuroidMaterialTheme" parent="LemuroidMaterialTheme.Base">
+        <item name="android:windowBackground">@color/lemuroid_launcher_background</item>
     </style>
 
     <style name="LemuroidMaterialTheme.Invisible" parent="LemuroidMaterialTheme">

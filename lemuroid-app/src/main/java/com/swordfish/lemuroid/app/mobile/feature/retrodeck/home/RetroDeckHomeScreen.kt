@@ -1,59 +1,62 @@
 /*
  * RetroDeckHomeScreen.kt
  *
- * Universal RetroDeck OS Home screen:
- * - All imported games together regardless of platform (no forced console selector)
- * - Continue Playing horizontal strip
- * - Search bar + Favorites toggle + Sort selector (Last Played / Name / Import Date / Most Played)
- * - Virtualized LazyVerticalGrid with cover art, platform badge, playtime, last played, save indicator
- * - Selected game preview strip (landscape & portrait responsive)
- * - Full controller focus support (D-pad / analog stick + A launch, X info, START menu)
+ * KAIRO OS Home screen:
+ * - Default horizontal LazyRow carousel ("Giochi Recenti") using real recent sessions
+ *   (seamlessly falling back to the universal library when no session exists yet)
+ * - Full library Grid/List views with platform, sort, favorites filters and live search
+ * - Animated 37% right-side frosted details panel (landscape) or modal sheet (portrait)
+ * - Shell owns the atmosphere background, insets/top+bottom chrome padding, and B/Back handling
  */
 
 package com.swordfish.lemuroid.app.mobile.feature.retrodeck.home
 
-import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -61,42 +64,53 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckBevelButton
-import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckBevelPanel
-import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPlatformBadge
-import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckSectionHeader
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.KairoGlass
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.LocalKairoAccent
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckMotion
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckSoundEffects
-import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckTheme
-import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckTokens
-import com.swordfish.lemuroid.app.shared.game.PlayTimeTracker
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckSoundEffects.Sfx
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.kairoGlass
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.dao.GameSortOrder
 import com.swordfish.lemuroid.lib.library.db.entity.Game
-import java.text.DateFormat
-import java.util.Date
+import kotlinx.coroutines.flow.first
 
-@OptIn(ExperimentalFoundationApi::class)
+private enum class HomeViewMode { GRID, LIST }
+
 @Composable
 fun RetroDeckHomeScreen(
     viewModel: RetroDeckHomeViewModel,
@@ -104,861 +118,967 @@ fun RetroDeckHomeScreen(
     onGameContextMenu: (Game) -> Unit,
     onOpenImport: () -> Unit,
     onOpenTrophies: () -> Unit,
-    notices: @Composable () -> Unit = {},
+    notices: @Composable () -> Unit,
+    onFavoriteToggle: (Game, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = RetroDeckTheme.palette
-    val context = LocalContext.current
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val lightMode by RetroDeckPreferences.lightModeEnabled
+    val accent = LocalKairoAccent.current
+    val total by viewModel.totalGamesCount.collectAsState()
+    val previous by viewModel.selectedGame.collectAsState()
+    val details by viewModel.detailsGame.collectAsState()
+    val launchMode by viewModel.launchMode.collectAsState()
+    val saves by viewModel.saveAvailability.collectAsState()
+    val recents by viewModel.recentGames.collectAsState()
+    val favorites by viewModel.favoritesOnly.collectAsState()
+    val platform by viewModel.platform.collectAsState()
+    val query by viewModel.searchQuery.collectAsState()
+    val searching by viewModel.searchOpen.collectAsState()
+    val paging = viewModel.games.collectAsLazyPagingItems()
+    val loaded = paging.itemSnapshotList.items
+    val loadedIds = remember(paging.itemSnapshotList) { loaded.map { it.id } }
+    val recentIds = remember(recents) { recents.map { it.id } }
+    val filtered = favorites || platform != null || query.isNotBlank()
 
-    val sortOrder by viewModel.sortOrder.collectAsState()
-    val favoritesOnly by viewModel.favoritesOnly.collectAsState()
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val continuePlaying by viewModel.continuePlaying.collectAsState()
-    val totalGamesCount by viewModel.totalGamesCount.collectAsState()
-    val favoritesCount by viewModel.favoritesCount.collectAsState()
-    val selectedGame by viewModel.selectedGame.collectAsState()
-    val saveAvailability by viewModel.saveAvailability.collectAsState()
+    var viewModeName by rememberSaveable { mutableStateOf(HomeViewMode.GRID.name) }
+    val viewMode = if (viewModeName == HomeViewMode.LIST.name) HomeViewMode.LIST else HomeViewMode.GRID
+    var showAllLibrary by rememberSaveable { mutableStateOf(false) }
 
-    val isSearching = searchQuery.isNotBlank()
-    val pagedItems =
-        if (isSearching) {
-            viewModel.searchResults.collectAsLazyPagingItems()
-        } else {
-            viewModel.universalGames.collectAsLazyPagingItems()
+    val useRecentsCarousel =
+        viewMode == HomeViewMode.GRID && !showAllLibrary && !filtered && !searching && recents.isNotEmpty()
+    val usePagingCarousel =
+        viewMode == HomeViewMode.GRID && !showAllLibrary && !filtered && !searching && recents.isEmpty()
+    val inCarouselMode = useRecentsCarousel || usePagingCarousel
+    val showLibraryTools = showAllLibrary || viewMode == HomeViewMode.LIST || filtered || searching
+
+    val activeIds = if (useRecentsCarousel) recentIds else loadedIds
+    val activeAnchorId = previous?.id ?: viewModel.preferredId
+    val activeIndex =
+        remember(activeIds, activeAnchorId) {
+            indexSelection(activeIds, activeAnchorId)?.let { activeIds.indexOf(it) } ?: -1
         }
+    val activeGame =
+        if (useRecentsCarousel) recents.getOrNull(activeIndex) else loaded.getOrNull(activeIndex)
 
-    // Keep a sensible default selected game for preview & instant A launch
-    LaunchedEffect(pagedItems.itemCount, continuePlaying) {
-        if (selectedGame == null) {
-            val first =
-                continuePlaying.firstOrNull()
-                    ?: if (pagedItems.itemCount > 0) pagedItems.peek(0) else null
-            if (first != null) viewModel.selectGame(first)
+    val carouselState = rememberLazyListState()
+    val libraryListState = rememberLazyListState()
+    val libraryGridState = rememberLazyGridState()
+    val entryRequester = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current.inputMode
+    val orientation = LocalConfiguration.current.orientation
+    val haptic = LocalHapticFeedback.current
+    val panelOpen = details != null
+
+    // Keep the last open game around for exit animation without flashing empty content
+    var renderedPanelGame by remember { mutableStateOf<Game?>(details) }
+    LaunchedEffect(details) {
+        if (details != null) renderedPanelGame = details
+    }
+
+    // Track focus restoration across entry, search close, and panel close (including externally opened details)
+    var wasPanelOpen by remember { mutableStateOf(false) }
+    var lastOpenedGameId by remember { mutableStateOf<Int?>(null) }
+    var restoreFocus by remember(inputMode, orientation) {
+        mutableStateOf(inputMode == InputMode.Keyboard && details == null)
+    }
+
+    LaunchedEffect(details?.id) {
+        val current = details
+        if (current != null) {
+            wasPanelOpen = true
+            lastOpenedGameId = current.id
+            viewModel.selectGame(current)
+        } else if (wasPanelOpen) {
+            wasPanelOpen = false
+            restoreFocus = true
         }
     }
 
-    val columns = if (isLandscape) 4 else 2
+    fun selectOnly(item: Game) {
+        if (previous?.id != item.id) RetroDeckSoundEffects.play(Sfx.TICK)
+        viewModel.selectGame(item)
+    }
 
-    Row(modifier = modifier.fillMaxSize()) {
-        // Main library column
-        Column(
-            modifier =
-                Modifier
-                    .weight(if (isLandscape && selectedGame != null && totalGamesCount > 0) 1.65f else 1f)
-                    .fillMaxHeight(),
-        ) {
-            // Controls bar: Search + Favorites + Sort
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // Search field
-                val searchShape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
-                Row(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(36.dp)
-                            .background(palette.panelElevated, searchShape)
-                            .border(1.dp, palette.border, searchShape)
-                            .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = "Cerca",
-                        tint = palette.textMuted,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (searchQuery.isEmpty()) {
-                            Text(
-                                text = "Cerca giochi...",
-                                color = palette.textMuted,
-                                fontSize = 12.5.sp,
-                                maxLines = 1,
-                            )
-                        }
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { viewModel.updateSearchQuery(it) },
-                            singleLine = true,
-                            textStyle =
-                                TextStyle(
-                                    color = palette.textPrimary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                            cursorBrush = SolidColor(palette.accent),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (searchQuery.isNotEmpty()) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Pulisci",
-                            tint = palette.textSecondary,
-                            modifier =
-                                Modifier
-                                    .size(16.dp)
-                                    .clickable { viewModel.updateSearchQuery("") },
-                        )
-                    }
+    fun openDetailsFor(item: Game) {
+        viewModel.selectGame(item)
+        RetroDeckSoundEffects.play(Sfx.CONFIRM)
+        viewModel.openDetails(item)
+    }
+
+    fun optionsFor(item: Game) {
+        viewModel.selectGame(item)
+        RetroDeckSoundEffects.play(Sfx.TICK)
+        onGameContextMenu(item)
+    }
+
+    fun closeSearch() {
+        viewModel.searchOpen.value = false
+        viewModel.updateSearchQuery("")
+        restoreFocus = inputMode == InputMode.Keyboard
+    }
+
+    fun resetFilters() {
+        viewModel.platform.value = null
+        viewModel.setFavoritesOnly(false)
+        closeSearch()
+    }
+
+    // B/Back when details != null is strictly handled by the shell
+    BackHandler(enabled = !panelOpen && (searching || filtered)) {
+        if (searching) closeSearch() else resetFilters()
+    }
+
+    // Keep cross-tab selection anchor synced without overwriting preferredId on empty snapshots
+    LaunchedEffect(activeGame?.id) {
+        if (activeGame != null && activeGame != previous && !panelOpen) {
+            viewModel.selectGame(activeGame)
+        }
+    }
+
+    // Ensure the selected card is scrolled into view when returning or changing selection externally
+    LaunchedEffect(activeIndex, useRecentsCarousel, viewMode) {
+        if (activeIndex < 0 || restoreFocus) return@LaunchedEffect
+        val key = activeGame?.id ?: return@LaunchedEffect
+        when {
+            inCarouselMode -> {
+                if (carouselState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
+                    carouselState.scrollToItem(activeIndex)
                 }
+            }
+            viewMode == HomeViewMode.LIST -> {
+                if (libraryListState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
+                    libraryListState.scrollToItem(activeIndex)
+                }
+            }
+            else -> {
+                if (libraryGridState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
+                    libraryGridState.scrollToItem(activeIndex)
+                }
+            }
+        }
+    }
 
-                // Favorites filter chip
-                FilterChipButton(
-                    label = if (favoritesCount > 0) "Preferiti ($favoritesCount)" else "Preferiti",
-                    icon = Icons.Filled.Favorite,
-                    active = favoritesOnly,
-                    onClick = { viewModel.setFavoritesOnly(!favoritesOnly) },
-                )
+    // Restore focus cleanly after entry, search close, or panel close (including from Trophies)
+    LaunchedEffect(restoreFocus, panelOpen, searching, activeIds, viewMode, showAllLibrary) {
+        if (!restoreFocus || panelOpen || searching) return@LaunchedEffect
+        if (activeIds.isEmpty()) return@LaunchedEffect
+        val targetId = lastOpenedGameId?.takeIf { it in activeIds } ?: activeGame?.id ?: return@LaunchedEffect
+        val targetIndex = activeIds.indexOf(targetId)
+        if (targetIndex < 0) return@LaunchedEffect
+        if (targetId != previous?.id) {
+            val targetGame =
+                if (useRecentsCarousel) recents.getOrNull(targetIndex) else loaded.getOrNull(targetIndex)
+            if (targetGame != null) viewModel.selectGame(targetGame)
+        }
+        when {
+            inCarouselMode -> {
+                carouselState.scrollToItem(targetIndex)
+                snapshotFlow { carouselState.layoutInfo.visibleItemsInfo.any { it.key == targetId } }
+                    .first { it }
+            }
+            viewMode == HomeViewMode.LIST -> {
+                libraryListState.scrollToItem(targetIndex)
+                snapshotFlow { libraryListState.layoutInfo.visibleItemsInfo.any { it.key == targetId } }
+                    .first { it }
+            }
+            else -> {
+                libraryGridState.scrollToItem(targetIndex)
+                snapshotFlow { libraryGridState.layoutInfo.visibleItemsInfo.any { it.key == targetId } }
+                    .first { it }
+            }
+        }
+        withFrameNanos { }
+        runCatching { entryRequester.requestFocus() }
+        restoreFocus = false
+        lastOpenedGameId = null
+    }
 
-                // Sort cycle chip
-                FilterChipButton(
-                    label = sortLabel(sortOrder),
-                    icon = Icons.Filled.Sort,
-                    active = false,
-                    onClick = { viewModel.cycleSortOrder() },
-                )
+    // Shell owns background, insets, top bar padding, and bottom hint padding
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val wide = splitIndex(maxWidth.value.toInt(), maxHeight.value.toInt())
+        val short = maxHeight < 250.dp
+        val portraitPanelHeight = maxHeight * 0.86f
+        val panelWidth = (maxWidth * 0.37f).coerceIn(260.dp, 420.dp)
+        // Only lock background focus when a portrait modal sheet is covering the screen.
+        val modalLock = panelOpen && !wide
+
+        fun handleCoverClick(item: Game) {
+            if (wide && inputMode == InputMode.Touch) {
+                if (panelOpen) viewModel.closeDetails()
+                selectOnly(item)
+            } else {
+                openDetailsFor(item)
+            }
+        }
+
+        val headingTitle =
+            when {
+                searching -> "Ricerca"
+                filtered -> "Libreria filtrata"
+                useRecentsCarousel -> "Giochi Recenti"
+                showAllLibrary || viewMode == HomeViewMode.LIST -> "Libreria"
+                else -> "Tutti i Giochi"
             }
 
-            // Library content
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // System notices (ROM access lost, updates, etc.)
-                item(span = { GridItemSpan(maxLineSpan) }, key = "notices") {
+        val mainContent: @Composable (Modifier) -> Unit = { contentModifier ->
+            Column(modifier = contentModifier) {
+                if (total == 0 && !filtered) {
                     notices()
                 }
 
-                // Continue Playing strip
-                if (!isSearching && !favoritesOnly && continuePlaying.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "continue_header") {
-                        RetroDeckSectionHeader(
-                            title = "Continua a giocare",
-                            trailing = "${continuePlaying.size} recenti",
-                            modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
-                        )
-                    }
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "continue_row") {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(vertical = 2.dp),
-                        ) {
-                            items(continuePlaying, key = { "cp_${it.id}" }) { game ->
-                                ContinuePlayingCard(
-                                    game = game,
-                                    isSelected = selectedGame?.id == game.id,
-                                    hasSave = saveAvailability[game.id] == true,
-                                    onSelect = { viewModel.selectGame(game) },
-                                    onPlay = {
-                                        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.CONFIRM)
-                                        onGamePlay(game)
+                KairoHomeHeader(
+                    title = headingTitle,
+                    totalCount = total,
+                    hasRecents = recents.isNotEmpty(),
+                    showAllLibrary = showAllLibrary,
+                    showFilters = showLibraryTools,
+                    filtered = filtered,
+                    searching = searching,
+                    viewMode = viewMode,
+                    focusable = !modalLock,
+                    lightMode = lightMode,
+                    accent = accent,
+                    onToggleScope = {
+                        RetroDeckSoundEffects.play(Sfx.TAB)
+                        showAllLibrary = !showAllLibrary
+                        if (!showAllLibrary && viewMode == HomeViewMode.LIST) {
+                            viewModeName = HomeViewMode.GRID.name
+                        }
+                    },
+                    onSelectViewMode = { next ->
+                        RetroDeckSoundEffects.play(Sfx.TICK)
+                        viewModeName = next.name
+                        if (next == HomeViewMode.LIST) showAllLibrary = true
+                    },
+                )
+
+                if (searching) {
+                    KairoSearchBar(
+                        query = query,
+                        focusable = !modalLock,
+                        accent = accent,
+                        onQueryChange = viewModel::updateSearchQuery,
+                        onClose = ::closeSearch,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                } else if (showLibraryTools) {
+                    KairoFilterStrip(
+                        viewModel = viewModel,
+                        focusable = !modalLock,
+                        lightMode = lightMode,
+                        accent = accent,
+                        onOpenSearch = { viewModel.searchOpen.value = true },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+
+                val hasItems = if (useRecentsCarousel) recents.isNotEmpty() else paging.itemCount > 0
+                if (hasItems) {
+                    when {
+                        inCarouselMode -> {
+                            BoxWithConstraints(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val cardHeight = (maxHeight - 54.dp).coerceIn(136.dp, 250.dp)
+                                KairoCarousel(
+                                    listState = carouselState,
+                                    entryRequester = entryRequester,
+                                    selectedGameId = activeGame?.id,
+                                    selectedIndex = activeIndex,
+                                    saves = saves,
+                                    cardHeight = cardHeight,
+                                    focusable = !modalLock,
+                                    recents = if (useRecentsCarousel) recents else null,
+                                    paging = if (usePagingCarousel) paging else null,
+                                    onFocus = ::selectOnly,
+                                    onOpenDetails = ::handleCoverClick,
+                                    onOptions = { item ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        optionsFor(item)
                                     },
-                                    onLongClick = { onGameContextMenu(game) },
                                 )
                             }
                         }
-                    }
-                }
-
-                // Universal Library header
-                item(span = { GridItemSpan(maxLineSpan) }, key = "library_header") {
-                    val title =
-                        when {
-                            isSearching -> "Risultati ricerca"
-                            favoritesOnly -> "I tuoi preferiti"
-                            else -> "Libreria universale"
-                        }
-                    RetroDeckSectionHeader(
-                        title = title,
-                        trailing =
-                            when {
-                                isSearching -> "${pagedItems.itemCount} trovati"
-                                totalGamesCount > 0 -> "$totalGamesCount titoli"
-                                else -> null
-                            },
-                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                    )
-                }
-
-                // Empty library state
-                if (totalGamesCount == 0 && !isSearching) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "empty_library") {
-                        EmptyLibraryCard(onOpenImport = onOpenImport)
-                    }
-                } else {
-                    items(
-                        count = pagedItems.itemCount,
-                        key = { index -> pagedItems.peek(index)?.id ?: "idx_$index" },
-                    ) { index ->
-                        val game = pagedItems[index]
-                        if (game != null) {
-                            LaunchedEffect(game.id) { viewModel.checkSaveForGame(game) }
-                            UniversalGameCard(
-                                game = game,
-                                isSelected = selectedGame?.id == game.id,
-                                hasSave = saveAvailability[game.id] == true,
-                                raSupported = viewModel.supportsAchievements(game),
-                                onSelect = { viewModel.selectGame(game) },
-                                onPlay = {
-                                    RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.CONFIRM)
-                                    onGamePlay(game)
+                        viewMode == HomeViewMode.LIST -> {
+                            KairoLibraryList(
+                                listState = libraryListState,
+                                paging = paging,
+                                entryRequester = entryRequester,
+                                selectedGameId = activeGame?.id,
+                                saves = saves,
+                                focusable = !modalLock,
+                                onFocus = ::selectOnly,
+                                onOpenDetails = ::handleCoverClick,
+                                onOptions = { item ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    optionsFor(item)
                                 },
-                                onLongClick = { onGameContextMenu(game) },
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                            )
+                        }
+                        else -> {
+                            KairoLibraryGrid(
+                                gridState = libraryGridState,
+                                paging = paging,
+                                entryRequester = entryRequester,
+                                selectedGameId = activeGame?.id,
+                                saves = saves,
+                                focusable = !modalLock,
+                                compactColumns = wide && (panelOpen || activeGame != null),
+                                onFocus = ::selectOnly,
+                                onOpenDetails = ::handleCoverClick,
+                                onOptions = { item ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    optionsFor(item)
+                                },
+                                modifier = Modifier.fillMaxWidth().weight(1f),
                             )
                         }
                     }
-                }
-            }
-
-            // Compact bottom preview bar in portrait when a game is selected
-            AnimatedVisibility(visible = !isLandscape && selectedGame != null && totalGamesCount > 0) {
-                selectedGame?.let { game ->
-                    CompactSelectedGameBar(
-                        game = game,
-                        hasSave = saveAvailability[game.id] == true,
-                        onPlay = { onGamePlay(game) },
-                        onMenu = { onGameContextMenu(game) },
+                } else {
+                    KairoEmptyState(
+                        refresh = paging.loadState.refresh,
+                        filtered = filtered,
+                        focusable = !modalLock,
+                        accent = accent,
+                        lightMode = lightMode,
+                        onRetry = paging::retry,
+                        onResetFilters = ::resetFilters,
+                        onOpenImport = onOpenImport,
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                 }
             }
         }
 
-        // Landscape right-side detail panel (console handheld style)
-        if (isLandscape && selectedGame != null && totalGamesCount > 0) {
-            selectedGame?.let { game ->
-                LandscapeGameInspector(
-                    game = game,
-                    hasSave = saveAvailability[game.id] == true,
-                    raSupported = viewModel.supportsAchievements(game),
-                    onPlay = { onGamePlay(game) },
-                    onMenu = { onGameContextMenu(game) },
-                    onOpenTrophies = onOpenTrophies,
-                    modifier =
-                        Modifier
-                            .weight(0.95f)
-                            .fillMaxHeight()
-                            .padding(top = 8.dp, end = 12.dp, bottom = 8.dp),
+        if (wide) {
+            val sidePanelGame = details ?: activeGame
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                mainContent(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilterChipButton(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = RetroDeckTheme.palette
-    val shape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    Row(
-        modifier =
-            Modifier
-                .height(36.dp)
-                .clip(shape)
-                .background(if (active) palette.accent else palette.panelElevated)
-                .border(
-                    width = if (focused) RetroDeckTokens.FocusBorderWidth else 1.dp,
-                    color =
-                        when {
-                            focused -> palette.focusRing
-                            active -> palette.accentDeep
-                            else -> palette.border
+                AnimatedVisibility(
+                    visible = sidePanelGame != null,
+                    enter =
+                        if (lightMode) {
+                            EnterTransition.None
+                        } else {
+                            expandHorizontally(
+                                animationSpec = tween(RetroDeckMotion.PanelMs),
+                                expandFrom = Alignment.Start,
+                            ) + fadeIn(tween(RetroDeckMotion.PanelMs))
                         },
-                    shape = shape,
-                )
-                .clickable(
-                    interactionSource = interactions,
-                    indication = null,
-                    onClick = {
-                        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.TICK)
-                        onClick()
-                    },
-                )
-                .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (active) palette.onAccent else palette.accent,
-            modifier = Modifier.size(14.dp),
-        )
-        Text(
-            text = label,
-            color = if (active) palette.onAccent else palette.textPrimary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ContinuePlayingCard(
-    game: Game,
-    isSelected: Boolean,
-    hasSave: Boolean,
-    onSelect: () -> Unit,
-    onPlay: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    val palette = RetroDeckTheme.palette
-    val context = LocalContext.current
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    val systemLabel = remember(game.systemId) { shortSystemLabel(context, game.systemId) }
-    val shape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
-
-    Row(
-        modifier =
-            Modifier
-                .width(214.dp)
-                .height(74.dp)
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(palette.panelElevated, palette.panel)))
-                .border(
-                    width = if (focused || isSelected) 2.dp else 1.dp,
-                    color = if (focused || isSelected) palette.focusRing else palette.border,
-                    shape = shape,
-                )
-                .onFocusChanged {
-                    if (it.isFocused) {
-                        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.TICK)
-                        onSelect()
-                    }
-                }
-                .combinedClickable(
-                    interactionSource = interactions,
-                    indication = null,
-                    onClick = {
-                        onSelect()
-                        onPlay()
-                    },
-                    onLongClick = onLongClick,
-                )
-                .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        GameCoverThumb(
-            game = game,
-            modifier =
-                Modifier
-                    .size(62.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .border(1.dp, palette.border, RoundedCornerShape(6.dp)),
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = game.displayName(),
-                color = palette.textPrimary,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 13.sp,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                RetroDeckPlatformBadge(systemLabel)
-                if (hasSave) {
-                    Icon(
-                        imageVector = Icons.Filled.Save,
-                        contentDescription = "Salvataggio disponibile",
-                        tint = palette.success,
-                        modifier = Modifier.size(11.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun UniversalGameCard(
-    game: Game,
-    isSelected: Boolean,
-    hasSave: Boolean,
-    raSupported: Boolean,
-    onSelect: () -> Unit,
-    onPlay: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    val palette = RetroDeckTheme.palette
-    val context = LocalContext.current
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    val systemLabel = remember(game.systemId) { shortSystemLabel(context, game.systemId) }
-    val playTime = remember(game.playTimeMs) { formatCompactPlayTime(game.playTimeMs) }
-    val shape = RoundedCornerShape(RetroDeckTokens.RadiusMedium)
-
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(palette.panelElevated, palette.panel)))
-                .border(
-                    width = if (focused || isSelected) RetroDeckTokens.FocusBorderWidth else 1.dp,
-                    color = if (focused || isSelected) palette.focusRing else palette.border,
-                    shape = shape,
-                )
-                .onFocusChanged {
-                    if (it.isFocused) {
-                        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.TICK)
-                        onSelect()
-                    }
-                }
-                .combinedClickable(
-                    interactionSource = interactions,
-                    indication = null,
-                    onClick = {
-                        if (isSelected) onPlay() else onSelect()
-                    },
-                    onLongClick = onLongClick,
-                )
-                .padding(6.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.05f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.shellSurface)
-                    .border(0.75.dp, palette.border.copy(alpha = 0.7f), RoundedCornerShape(8.dp)),
-        ) {
-            GameCoverThumb(game = game, modifier = Modifier.fillMaxSize())
-
-            // Platform badge top-left
-            RetroDeckPlatformBadge(
-                text = systemLabel,
-                modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
-            )
-
-            // Status icons top-right
-            Row(
-                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                if (game.isFavorite) {
-                    SmallOverlayIcon(Icons.Filled.Favorite, palette.error)
-                }
-                if (hasSave) {
-                    SmallOverlayIcon(Icons.Filled.Save, palette.success)
-                }
-            }
-        }
-
-        Text(
-            text = game.displayName(),
-            color = palette.textPrimary,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = playTime,
-                color = palette.textMuted,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-            )
-            if (raSupported) {
-                Icon(
-                    imageVector = Icons.Filled.EmojiEvents,
-                    contentDescription = "RetroAchievements supportato",
-                    tint = palette.gold,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SmallOverlayIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-) {
-    val palette = RetroDeckTheme.palette
-    Box(
-        modifier =
-            Modifier
-                .size(18.dp)
-                .background(palette.panelElevated.copy(alpha = 0.9f), CircleShape)
-                .border(0.75.dp, palette.border, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
-    }
-}
-
-@Composable
-private fun LandscapeGameInspector(
-    game: Game,
-    hasSave: Boolean,
-    raSupported: Boolean,
-    onPlay: () -> Unit,
-    onMenu: () -> Unit,
-    onOpenTrophies: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = RetroDeckTheme.palette
-    val context = LocalContext.current
-    val systemFull =
-        remember(game.systemId) {
-            runCatching { context.getString(GameSystem.findById(game.systemId).titleResId) }.getOrDefault(game.systemId)
-        }
-    val playTimeLabel = remember(game) { PlayTimeTracker.formatForGame(context, game) }
-    val lastPlayed = remember(game.lastPlayedAt) { formatLastPlayed(game.lastPlayedAt) }
-
-    RetroDeckBevelPanel(
-        modifier = modifier,
-        cornerRadius = RetroDeckTokens.RadiusLarge,
-        elevated = true,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                GameCoverThumb(
-                    game = game,
-                    modifier =
-                        Modifier
-                            .size(86.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.5.dp, palette.border, RoundedCornerShape(10.dp)),
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    exit =
+                        if (lightMode) {
+                            ExitTransition.None
+                        } else {
+                            shrinkHorizontally(
+                                animationSpec = tween(RetroDeckMotion.FocusMs),
+                                shrinkTowards = Alignment.Start,
+                            ) + fadeOut(tween(RetroDeckMotion.FocusMs))
+                        },
                 ) {
-                    RetroDeckPlatformBadge(systemFull)
-                    Text(
-                        text = game.displayName(),
-                        color = palette.textPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 18.sp,
-                    )
-                    if (!game.developer.isNullOrBlank()) {
-                        Text(
-                            text = game.developer!!,
-                            color = palette.textSecondary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    val panelGame = sidePanelGame ?: renderedPanelGame
+                    if (panelGame != null) {
+                        KairoGamePanel(
+                            game = panelGame,
+                            launchMode = if (panelOpen) launchMode else KairoLaunch.NORMAL,
+                            hasSave = saves[panelGame.id] == true,
+                            supportsAchievements = viewModel.supportsAchievements(panelGame),
+                            isPortraitModal = false,
+                            panelActive = panelOpen,
+                            onClose = {
+                                RetroDeckSoundEffects.play(Sfx.BACK)
+                                viewModel.closeDetails()
+                            },
+                            onPlay = { game ->
+                                if (viewModel.detailsGame.value?.id != game.id) {
+                                    viewModel.openDetails(game)
+                                }
+                                RetroDeckSoundEffects.play(Sfx.CONFIRM)
+                                onGamePlay(game)
+                            },
+                            onDetails = { game ->
+                                RetroDeckSoundEffects.play(Sfx.TICK)
+                                onGameContextMenu(game)
+                            },
+                            onFavoriteToggle = { game, favorite ->
+                                RetroDeckSoundEffects.play(Sfx.TICK)
+                                onFavoriteToggle(game, favorite)
+                            },
+                            onActivatePanel = { openDetailsFor(panelGame) },
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .width(panelWidth)
+                                    .padding(
+                                        top = if (short) 4.dp else 10.dp,
+                                        bottom = if (short) 4.dp else 10.dp,
+                                        end = 14.dp,
+                                    ),
                         )
                     }
                 }
             }
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                mainContent(Modifier.fillMaxSize())
 
-            // Essential metadata grid
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(RetroDeckTokens.RadiusSmall))
-                        .background(palette.shellSurface)
-                        .border(1.dp, palette.border, RoundedCornerShape(RetroDeckTokens.RadiusSmall))
-                        .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                InfoRow(Icons.Filled.Schedule, "Tempo di gioco", playTimeLabel)
-                InfoRow(Icons.Filled.SportsEsports, "Ultima partita", lastPlayed)
-                InfoRow(
-                    Icons.Filled.Save,
-                    "Salvataggio",
-                    if (hasSave) "Disponibile (.srm)" else "Nessuno",
-                    valueColor = if (hasSave) palette.success else palette.textMuted,
-                )
-                InfoRow(
-                    Icons.Filled.EmojiEvents,
-                    "Trofei",
-                    if (raSupported) "RetroAchievements attivo in-game" else "Non supportati",
-                    valueColor = if (raSupported) palette.gold else palette.textMuted,
-                )
-            }
+                AnimatedVisibility(
+                    visible = panelOpen && renderedPanelGame != null,
+                    enter =
+                        if (lightMode) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(RetroDeckMotion.PanelMs))
+                        },
+                    exit =
+                        if (lightMode) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(RetroDeckMotion.FocusMs))
+                        },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.56f))
+                                .focusProperties { canFocus = false }
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        RetroDeckSoundEffects.play(Sfx.BACK)
+                                        viewModel.closeDetails()
+                                    },
+                                ),
+                    )
+                }
 
-            Spacer(modifier = Modifier.weight(1f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckBevelButton(
-                    label = "Avvia",
-                    icon = Icons.Filled.PlayArrow,
-                    primary = true,
-                    onClick = onPlay,
-                    modifier = Modifier.weight(1.3f),
-                )
-                RetroDeckBevelButton(
-                    label = "Menu",
-                    icon = Icons.Filled.MoreVert,
-                    primary = false,
-                    onClick = onMenu,
-                    modifier = Modifier.weight(0.9f),
-                )
-            }
-            if (raSupported) {
-                RetroDeckBevelButton(
-                    label = "Sala Trofei",
-                    icon = Icons.Filled.EmojiEvents,
-                    primary = false,
-                    onClick = onOpenTrophies,
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 34.dp,
-                )
+                AnimatedVisibility(
+                    visible = panelOpen && renderedPanelGame != null,
+                    enter =
+                        if (lightMode) {
+                            EnterTransition.None
+                        } else {
+                            slideInVertically(tween(RetroDeckMotion.PanelMs)) { it / 2 } +
+                                fadeIn(tween(RetroDeckMotion.PanelMs))
+                        },
+                    exit =
+                        if (lightMode) {
+                            ExitTransition.None
+                        } else {
+                            slideOutVertically(tween(RetroDeckMotion.FocusMs)) { it / 2 } +
+                                fadeOut(tween(RetroDeckMotion.FocusMs))
+                        },
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                ) {
+                    val panelGame = details ?: renderedPanelGame
+                    if (panelGame != null) {
+                        KairoGamePanel(
+                            game = panelGame,
+                            launchMode = launchMode,
+                            hasSave = saves[panelGame.id] == true,
+                            supportsAchievements = viewModel.supportsAchievements(panelGame),
+                            isPortraitModal = true,
+                            onClose = {
+                                RetroDeckSoundEffects.play(Sfx.BACK)
+                                viewModel.closeDetails()
+                            },
+                            onPlay = { game ->
+                                RetroDeckSoundEffects.play(Sfx.CONFIRM)
+                                onGamePlay(game)
+                            },
+                            onDetails = { game ->
+                                RetroDeckSoundEffects.play(Sfx.TICK)
+                                onGameContextMenu(game)
+                            },
+                            onFavoriteToggle = { game, favorite ->
+                                RetroDeckSoundEffects.play(Sfx.TICK)
+                                onFavoriteToggle(game, favorite)
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(max = portraitPanelHeight),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CompactSelectedGameBar(
-    game: Game,
-    hasSave: Boolean,
-    onPlay: () -> Unit,
-    onMenu: () -> Unit,
-) {
-    val palette = RetroDeckTheme.palette
+internal fun systemName(id: String, short: Boolean = false): String {
     val context = LocalContext.current
-    val systemLabel = remember(game.systemId) { shortSystemLabel(context, game.systemId) }
+    val system = remember(id) { runCatching { GameSystem.findById(id) }.getOrNull() }
+    return system?.let { context.getString(if (short) it.shortTitleResId else it.titleResId) } ?: id.uppercase()
+}
 
+@Composable
+private fun KairoHomeHeader(
+    title: String,
+    totalCount: Int,
+    hasRecents: Boolean,
+    showAllLibrary: Boolean,
+    showFilters: Boolean,
+    filtered: Boolean,
+    searching: Boolean,
+    viewMode: HomeViewMode,
+    focusable: Boolean,
+    lightMode: Boolean,
+    accent: Color,
+    onToggleScope: () -> Unit,
+    onSelectViewMode: (HomeViewMode) -> Unit,
+) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(palette.panelElevated)
-                .border(1.dp, palette.border)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        GameCoverThumb(
-            game = game,
-            modifier =
-                Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .border(1.dp, palette.border, RoundedCornerShape(6.dp)),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = game.displayName(),
-                color = palette.textPrimary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                RetroDeckPlatformBadge(systemLabel)
-                Text(
-                    text = formatCompactPlayTime(game.playTimeMs),
-                    color = palette.textMuted,
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
-                if (hasSave) {
-                    Text(
-                        text = "• SALVATO",
-                        color = palette.success,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-        RetroDeckBevelButton(label = "Menu", onClick = onMenu, height = 34.dp)
-        RetroDeckBevelButton(
-            label = "Avvia",
-            icon = Icons.Filled.PlayArrow,
-            primary = true,
-            onClick = onPlay,
-            height = 34.dp,
-        )
-    }
-}
-
-@Composable
-private fun InfoRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    value: String,
-    valueColor: Color? = null,
-) {
-    val palette = RetroDeckTheme.palette
-    Row(
-        modifier = Modifier.fillMaxWidth(),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f, fill = false),
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(13.dp))
-            Text(text = label, color = palette.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            text = value,
-            color = valueColor ?: palette.textPrimary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun EmptyLibraryCard(onOpenImport: () -> Unit) {
-    val palette = RetroDeckTheme.palette
-    RetroDeckBevelPanel(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        elevated = true,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .width(3.dp)
+                        .height(18.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+            )
             Icon(
                 imageVector = Icons.Filled.SportsEsports,
                 contentDescription = null,
-                tint = palette.accent,
-                modifier = Modifier.size(42.dp),
+                tint = KairoGlass.Ink,
+                modifier = Modifier.size(18.dp),
             )
             Text(
-                text = "Nessun gioco nella libreria",
-                color = palette.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
+                text = title,
+                color = KairoGlass.Ink,
+                fontSize = KairoGlass.Heading,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.2.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "Importa le tue ROM o seleziona una cartella su memoria interna o microSD. RetroDeck riconoscerà automaticamente piattaforma e core.",
-                color = palette.textSecondary,
-                fontSize = 12.5.sp,
-                textAlign = TextAlign.Center,
+
+            if (hasRecents && !filtered && !searching) {
+                KairoGlassPillButton(
+                    label = if (showAllLibrary) "Recenti" else "Libreria ($totalCount)",
+                    icon = null,
+                    active = showAllLibrary || showFilters,
+                    focusable = focusable,
+                    lightMode = lightMode,
+                    accent = accent,
+                    onClick = onToggleScope,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        // Right-aligned frosted Grid / List segmented pill matching reference
+        Row(
+            modifier =
+                Modifier
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .kairoGlass(active = false, radius = 999.dp)
+                    .padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            KairoViewToggleSegment(
+                icon = Icons.Filled.GridView,
+                contentDescription = "Vista griglia o carosello",
+                selected = viewMode == HomeViewMode.GRID,
+                focusable = focusable,
+                lightMode = lightMode,
+                accent = accent,
+                onClick = { onSelectViewMode(HomeViewMode.GRID) },
             )
-            RetroDeckBevelButton(
-                label = "Vai a Importa",
-                icon = Icons.Filled.Download,
-                primary = true,
-                onClick = onOpenImport,
+            KairoViewToggleSegment(
+                icon = Icons.AutoMirrored.Filled.ViewList,
+                contentDescription = "Vista lista",
+                selected = viewMode == HomeViewMode.LIST,
+                focusable = focusable,
+                lightMode = lightMode,
+                accent = accent,
+                onClick = { onSelectViewMode(HomeViewMode.LIST) },
             )
         }
     }
 }
 
 @Composable
-private fun GameCoverThumb(
-    game: Game,
-    modifier: Modifier = Modifier,
+private fun KairoViewToggleSegment(
+    icon: ImageVector,
+    contentDescription: String,
+    selected: Boolean,
+    focusable: Boolean,
+    lightMode: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
 ) {
-    val palette = RetroDeckTheme.palette
-    val context = LocalContext.current
-    val coverUrl = game.displayCoverUrl()
-    val request =
-        remember(context, coverUrl) {
-            ImageRequest.Builder(context)
-                .data(coverUrl)
-                .size(320, 320)
-                .crossfade(120)
-                .build()
-        }
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
     Box(
-        modifier = modifier.background(palette.shellSurface),
+        modifier =
+            Modifier
+                .size(width = 36.dp, height = 28.dp)
+                .focusProperties { canFocus = focusable }
+                .onFocusChanged { focused = it.isFocused }
+                .kairoLuminousRim(
+                    highlighted = focused,
+                    softSelected = false,
+                    accent = accent,
+                    radius = 999.dp,
+                    lightMode = lightMode,
+                )
+                .clip(shape)
+                .background(
+                    when {
+                        selected -> Color.White.copy(alpha = 0.22f)
+                        focused -> Color.White.copy(alpha = 0.14f)
+                        else -> Color.Transparent
+                    },
+                )
+                .clickable(onClick = onClick)
+                .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Filled.SportsEsports,
+            imageVector = icon,
             contentDescription = null,
-            tint = palette.textMuted.copy(alpha = 0.38f),
-            modifier = Modifier.size(28.dp),
+            tint = if (selected) KairoGlass.Ink else KairoGlass.Secondary,
+            modifier = Modifier.size(16.dp),
         )
-        if (!coverUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = request,
-                contentDescription = game.displayName(),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+    }
+}
+
+@Composable
+private fun KairoSearchBar(
+    query: String,
+    focusable: Boolean,
+    accent: Color,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val fieldRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (focusable) {
+            withFrameNanos { }
+            runCatching { fieldRequester.requestFocus() }
+        }
+    }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .kairoGlass(active = true, radius = 999.dp)
+                .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Search,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(18.dp),
+        )
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .focusRequester(fieldRequester)
+                    .focusProperties { canFocus = focusable },
+            textStyle = TextStyle(color = KairoGlass.Ink, fontSize = KairoGlass.Body),
+            singleLine = true,
+            cursorBrush = SolidColor(accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+            decorationBox = { input ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = "Cerca nella libreria...",
+                            color = KairoGlass.Secondary,
+                            fontSize = 14.sp,
+                        )
+                    }
+                    input()
+                }
+            },
+        )
+        Box(
+            modifier =
+                Modifier
+                    .size(28.dp)
+                    .focusProperties { canFocus = focusable }
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable(onClick = onClose)
+                    .semantics { contentDescription = "Chiudi ricerca" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = null,
+                tint = KairoGlass.Ink,
+                modifier = Modifier.size(15.dp),
             )
         }
     }
 }
 
-private fun shortSystemLabel(
-    context: android.content.Context,
-    systemId: String,
-): String =
-    runCatching { context.getString(GameSystem.findById(systemId).shortTitleResId) }
-        .getOrDefault(systemId.uppercase())
+@Composable
+private fun KairoFilterStrip(
+    viewModel: RetroDeckHomeViewModel,
+    focusable: Boolean,
+    lightMode: Boolean,
+    accent: Color,
+    onOpenSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val systems by viewModel.systems.collectAsState()
+    val platform by viewModel.platform.collectAsState()
+    val favorites by viewModel.favoritesOnly.collectAsState()
+    val order by viewModel.sortOrder.collectAsState()
 
-private fun formatCompactPlayTime(playTimeMs: Long): String {
-    if (playTimeMs <= 0L) return "0m"
-    val totalMinutes = playTimeMs / 60_000L
-    val hours = totalMinutes / 60L
-    val minutes = totalMinutes % 60L
-    return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes.coerceAtLeast(1L)}m"
-}
-
-private fun formatLastPlayed(timestamp: Long?): String {
-    if (timestamp == null || timestamp <= 0L) return "Mai giocato"
-    return runCatching {
-        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(timestamp))
-    }.getOrDefault("Recente")
-}
-
-private fun sortLabel(order: GameSortOrder): String =
-    when (order) {
-        GameSortOrder.RECENTLY_PLAYED -> "Ultima partita"
-        GameSortOrder.NAME -> "Nome"
-        GameSortOrder.IMPORT_DATE -> "Importazione"
-        GameSortOrder.MOST_PLAYED -> "Più giocati"
-        GameSortOrder.FAVORITES_FIRST -> "Preferiti"
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        KairoGlassPillButton(
+            label = platform?.let { systemName(it, short = true) } ?: "Tutte",
+            icon = Icons.Filled.SportsEsports,
+            active = platform != null,
+            focusable = focusable,
+            lightMode = lightMode,
+            accent = accent,
+            onClick = {
+                val next =
+                    if (platform == null) {
+                        0
+                    } else {
+                        systems.indexOfFirst { it.systemId == platform }.let { if (it < 0) -1 else it + 1 }
+                    }
+                viewModel.platform.value = systems.getOrNull(next)?.systemId
+            },
+        )
+        KairoGlassPillButton(
+            label = sortOrderLabel(order),
+            icon = Icons.AutoMirrored.Filled.Sort,
+            active = false,
+            focusable = focusable,
+            lightMode = lightMode,
+            accent = accent,
+            onClick = viewModel::cycleSortOrder,
+        )
+        KairoGlassPillButton(
+            label = "Preferiti",
+            icon = Icons.Filled.Favorite,
+            active = favorites,
+            focusable = focusable,
+            lightMode = lightMode,
+            accent = accent,
+            onClick = { viewModel.setFavoritesOnly(!favorites) },
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        KairoGlassPillButton(
+            label = "Cerca",
+            icon = Icons.Filled.Search,
+            active = false,
+            iconOnly = true,
+            focusable = focusable,
+            lightMode = lightMode,
+            accent = accent,
+            onClick = onOpenSearch,
+        )
     }
+}
+
+@Composable
+private fun KairoGlassPillButton(
+    label: String,
+    icon: ImageVector?,
+    active: Boolean,
+    focusable: Boolean,
+    lightMode: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    iconOnly: Boolean = false,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier =
+            Modifier
+                .height(32.dp)
+                .widthIn(min = 32.dp)
+                .focusProperties { canFocus = focusable }
+                .onFocusChanged { focused = it.isFocused }
+                .kairoLuminousRim(
+                    highlighted = focused,
+                    softSelected = false,
+                    accent = accent,
+                    radius = 999.dp,
+                    lightMode = lightMode,
+                )
+                .clip(shape)
+                .kairoGlass(active = active || focused, radius = 999.dp)
+                .then(
+                    if (active) {
+                        Modifier.background(accent.copy(alpha = 0.24f), shape)
+                    } else {
+                        Modifier
+                    },
+                )
+                .clickable(onClick = onClick)
+                .semantics { if (iconOnly) contentDescription = label }
+                .padding(horizontal = if (iconOnly) 8.dp else 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) accent else KairoGlass.Ink,
+                modifier = Modifier.size(14.dp),
+            )
+            if (!iconOnly) Spacer(modifier = Modifier.width(5.dp))
+        }
+        if (!iconOnly) {
+            Text(
+                text = label,
+                color = if (active) KairoGlass.Ink else KairoGlass.Ink.copy(alpha = 0.9f),
+                fontSize = 11.5.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun KairoEmptyState(
+    refresh: LoadState,
+    filtered: Boolean,
+    focusable: Boolean,
+    accent: Color,
+    lightMode: Boolean,
+    onRetry: () -> Unit,
+    onResetFilters: () -> Unit,
+    onOpenImport: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when {
+            refresh is LoadState.Error -> {
+                Text(
+                    text = "Errore nel caricamento della libreria",
+                    color = KairoGlass.Ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                KairoGlassPillButton(
+                    label = "Riprova",
+                    icon = Icons.Filled.Refresh,
+                    active = true,
+                    focusable = focusable,
+                    lightMode = lightMode,
+                    accent = accent,
+                    onClick = onRetry,
+                )
+            }
+            refresh is LoadState.Loading -> {
+                Text(
+                    text = "Caricamento…",
+                    color = KairoGlass.Secondary,
+                    fontSize = 15.sp,
+                )
+            }
+            filtered -> {
+                Text(
+                    text = "Nessun gioco trovato",
+                    color = KairoGlass.Ink,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                KairoGlassPillButton(
+                    label = "Azzera filtri",
+                    icon = Icons.Filled.Close,
+                    active = true,
+                    focusable = focusable,
+                    lightMode = lightMode,
+                    accent = accent,
+                    onClick = onResetFilters,
+                )
+            }
+            else -> {
+                Text(
+                    text = "Libreria vuota",
+                    color = KairoGlass.Ink,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Importa le tue ROM per iniziare",
+                    color = KairoGlass.Secondary,
+                    fontSize = 13.sp,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                KairoGlassPillButton(
+                    label = "Importa giochi",
+                    icon = Icons.Filled.CreateNewFolder,
+                    active = true,
+                    focusable = focusable,
+                    lightMode = lightMode,
+                    accent = accent,
+                    onClick = onOpenImport,
+                )
+            }
+        }
+    }
+}
+
+private fun sortOrderLabel(order: GameSortOrder): String = when (order) {
+    GameSortOrder.RECENTLY_PLAYED -> "Recenti"
+    GameSortOrder.NAME -> "A–Z"
+    GameSortOrder.IMPORT_DATE -> "Nuovi"
+    GameSortOrder.MOST_PLAYED -> "Più giocati"
+    GameSortOrder.FAVORITES_FIRST -> "Preferiti"
+}

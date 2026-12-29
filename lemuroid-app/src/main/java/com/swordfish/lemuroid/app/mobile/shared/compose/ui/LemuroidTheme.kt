@@ -158,6 +158,7 @@ fun AppTheme(
         }
     androidx.compose.runtime.CompositionLocalProvider(
         com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.LocalRetroDeckPalette provides palette,
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.LocalKairoAccent provides palette.accent,
     ) {
         MaterialTheme(colorScheme = scheme) {
             content()

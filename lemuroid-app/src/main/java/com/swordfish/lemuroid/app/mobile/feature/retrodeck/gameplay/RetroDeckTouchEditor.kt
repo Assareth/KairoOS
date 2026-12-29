@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.KairoGlass
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckTheme
 import kotlin.math.roundToInt
 
@@ -97,7 +99,7 @@ fun RetroDeckTouchEditor(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color(0x4D060B12))
+                .background(palette.bgTop.copy(alpha = 0.42f))
                 .onSizeChanged { surfaceSize = it }
                 .pointerInput(placed) {
                     detectTapGestures { offset ->
@@ -166,15 +168,25 @@ fun RetroDeckTouchEditor(
         }
 
         // Top header badge
+        val pillShape = RoundedCornerShape(KairoGlass.PillRadius)
+        val panelShape = RoundedCornerShape(KairoGlass.Radius)
+        val panelFill =
+            Brush.verticalGradient(
+                colors = listOf(palette.panelElevated.copy(alpha = 0.92f), palette.bgTop.copy(alpha = 0.95f)),
+            )
+        val panelEdge =
+            Brush.verticalGradient(
+                colors = listOf(KairoGlass.Edge, KairoGlass.EdgeBottom),
+            )
         Row(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
                     .safeDrawingPadding()
                     .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xE80B1522))
-                    .border(1.2.dp, palette.accent, RoundedCornerShape(999.dp))
+                    .clip(pillShape)
+                    .background(palette.bgTop.copy(alpha = 0.90f))
+                    .border(KairoGlass.ActiveBorderWidth, palette.accent.copy(alpha = 0.78f), pillShape)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -193,7 +205,7 @@ fun RetroDeckTouchEditor(
                     } else {
                         "Tocca o trascina un pulsante per personalizzarlo"
                     },
-                color = Color(0xFFD6E6F5),
+                color = palette.textSecondary,
                 fontSize = 11.sp,
             )
         }
@@ -210,9 +222,9 @@ fun RetroDeckTouchEditor(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .widthIn(max = 680.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xEB0E1826))
-                    .border(1.dp, palette.accent.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                    .clip(panelShape)
+                    .background(panelFill, panelShape)
+                    .border(KairoGlass.BorderWidth, panelEdge, panelShape)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -277,7 +289,7 @@ fun RetroDeckTouchEditor(
                                 "Visibile con controller: OFF"
                             },
                         selected = selectedTransform.keepVisibleWithController,
-                        accent = Color(0xFF5CD09C),
+                        accent = palette.success,
                         onClick = {
                             onUpdateLive { cur ->
                                 val t = cur.transformOf(id)
@@ -289,7 +301,7 @@ fun RetroDeckTouchEditor(
                     EditorChip(
                         label = "Ripristina ${selectedSpec.label}",
                         selected = false,
-                        accent = Color(0xFFE4BA5A),
+                        accent = palette.gold,
                         onClick = {
                             onUpdateLive { cur -> cur.resetButton(id) }
                             onPersist()
@@ -298,7 +310,7 @@ fun RetroDeckTouchEditor(
                     EditorChip(
                         label = "Deseleziona",
                         selected = false,
-                        accent = Color(0xFF9AC2E6),
+                        accent = palette.textSecondary,
                         onClick = { selectedId = null },
                     )
                 }
@@ -340,7 +352,7 @@ fun RetroDeckTouchEditor(
                     EditorChip(
                         label = tier.label,
                         selected = activeTier == tier,
-                        accent = Color(0xFF5CD09C),
+                        accent = palette.success,
                         onClick = { onSelectTier(tier) },
                     )
                 }

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep Kairo ocean-blue/teal gradient base -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108">
+                <item android:color="#FF051320" android:offset="0.0" />
+                <item android:color="#FF0A273B" android:offset="0.55" />
+                <item android:color="#FF11415C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft top-center glacial-cyan atmospheric glow -->
+    <path android:pathData="M54,48m-46,0a46,46 0,1 1,92 0a46,46 0,1 1,-92 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="42"
+                android:gradientRadius="46">
+                <item android:color="#5256CFF5" android:offset="0.0" />
+                <item android:color="#1E1E7BA6" android:offset="0.55" />
+                <item android:color="#00061522" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle ocean-glass arc highlight near bottom edge -->
+    <path
+        android:pathData="M-8,86 Q54,68 116,86 L116,112 L-8,112 Z"
+        android:fillColor="#1A65D4F7" />
+</vector>

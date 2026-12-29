@@ -187,7 +187,7 @@ class SkinCustomizationStore(context: Context) {
     }
 }
 
-private val StudioGlass = Color(0xEE141220)
+private val StudioGlass = Color(0xEE091E30)
 
 /**
  * Edits the skin on top of the paused game using the unified [ArcaduneControllerStudio].

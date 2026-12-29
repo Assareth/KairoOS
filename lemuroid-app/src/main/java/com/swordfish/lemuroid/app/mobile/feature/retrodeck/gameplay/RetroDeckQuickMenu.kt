@@ -71,7 +71,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.KairoGlass
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckTheme
 import com.swordfish.lemuroid.app.shared.achievements.RetroAchievementsSessionHolder
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
@@ -155,7 +158,7 @@ fun RetroDeckQuickMenu(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color(0x9C060B12))
+                .background(palette.bgTop.copy(alpha = 0.72f))
                 .onPreviewKeyEvent { keyEvent ->
                     if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (keyEvent.nativeKeyEvent.keyCode) {
@@ -183,6 +186,15 @@ fun RetroDeckQuickMenu(
                 },
         contentAlignment = Alignment.Center,
     ) {
+        val panelShape = RoundedCornerShape(KairoGlass.Radius)
+        val panelFill =
+            Brush.verticalGradient(
+                colors = listOf(palette.panelElevated.copy(alpha = 0.94f), palette.bgTop.copy(alpha = 0.96f)),
+            )
+        val panelEdge =
+            Brush.verticalGradient(
+                colors = listOf(KairoGlass.EdgeActive.copy(alpha = 0.72f), KairoGlass.EdgeBottom),
+            )
         Column(
             modifier =
                 Modifier
@@ -191,9 +203,9 @@ fun RetroDeckQuickMenu(
                     .widthIn(max = 660.dp)
                     .fillMaxWidth()
                     .fillMaxHeight(0.92f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xEB0E1826))
-                    .border(1.2.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    .clip(panelShape)
+                    .background(panelFill, panelShape)
+                    .border(KairoGlass.ActiveBorderWidth, panelEdge, panelShape)
                     .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -206,7 +218,7 @@ fun RetroDeckQuickMenu(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = viewModel.gameInfo.displayName(),
-                        color = Color(0xFFF3F8FD),
+                        color = palette.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -217,7 +229,7 @@ fun RetroDeckQuickMenu(
                             ?: "Modalità Touchscreen"
                     Text(
                         text = "${viewModel.systemInfo.id.dbname.uppercase()} • $ctrlLabel" + if (hardcoreActive) " • RA HARDCORE" else "",
-                        color = if (hardcoreActive) Color(0xFFE4BA5A) else Color(0xFF9AB8D2),
+                        color = if (hardcoreActive) palette.gold else palette.textSecondary,
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -249,12 +261,12 @@ fun RetroDeckQuickMenu(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(text = "Salva su:", color = Color(0xFF8AA5BD), fontSize = 10.sp)
+                Text(text = "Salva su:", color = palette.textMuted, fontSize = 10.sp)
                 PersistenceTier.entries.forEach { tier ->
                     EditorChip(
                         label = tier.label,
                         selected = activeTier == tier,
-                        accent = Color(0xFF5CD09C),
+                        accent = palette.success,
                         onClick = { gameplay.setPersistenceTier(tier) },
                     )
                 }
@@ -303,7 +315,7 @@ fun RetroDeckQuickMenu(
                                     title = if (hardcoreActive) "Carica bloccato" else "Carica stato (Slot ${selectedSlot + 1})",
                                     subtitle = if (hardcoreActive) "Disabilitato in RA Hardcore" else "Ripristina stato salvato",
                                     icon = Icons.Filled.PlayArrow,
-                                    accent = if (hardcoreActive) Color(0xFFE4BA5A) else Color(0xFF5CD09C),
+                                    accent = if (hardcoreActive) palette.gold else palette.success,
                                     enabled = !hardcoreActive,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
@@ -343,12 +355,12 @@ fun RetroDeckQuickMenu(
                                     SliderDefaults.colors(
                                         thumbColor = palette.accent,
                                         activeTrackColor = palette.accent,
-                                        inactiveTrackColor = Color(0x38FFFFFF),
+                                        inactiveTrackColor = KairoGlass.Divider,
                                     ),
                             )
                             Text(
                                 text = "${(volumeFraction * 100f).roundToInt()}%",
-                                color = Color(0xFFD6E6F5),
+                                color = palette.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -381,7 +393,7 @@ fun RetroDeckQuickMenu(
                             title = "Esci dal gioco",
                             subtitle = "Salva SRAM e torna a RetroDeck OS",
                             icon = Icons.Filled.ExitToApp,
-                            accent = Color(0xFFFF7A85),
+                            accent = palette.error,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 onResume()
@@ -454,7 +466,7 @@ fun RetroDeckQuickMenu(
                                 } else {
                                     "Nessun controller collegato — Modalità Touchscreen fullscreen attiva"
                                 },
-                            color = Color(0xFFD0E3F5),
+                            color = palette.textSecondary,
                             fontSize = 12.sp,
                         )
 
@@ -485,7 +497,7 @@ fun RetroDeckQuickMenu(
                                     } else {
                                         "Trigger attuale: ${RetroDeckShortcutEngine.formatTriggerSummary(config.shortcut)} • Finestra: ${config.shortcut.multiClickWindowMs} ms"
                                     },
-                                color = if (captureTarget == "shortcut") palette.accent else Color(0xFFB5CEE3),
+                                color = if (captureTarget == "shortcut") palette.accent else palette.textSecondary,
                                 fontSize = 11.sp,
                             )
                             Row(
@@ -515,7 +527,7 @@ fun RetroDeckQuickMenu(
                                     EditorChip(
                                         label = label,
                                         selected = config.shortcut.useCombo && config.shortcut.comboKeyCodes == combo,
-                                        accent = Color(0xFF5CD09C),
+                                        accent = palette.success,
                                         onClick = {
                                             gameplay.updateShortcutConfig({ it.copy(comboKeyCodes = combo, useCombo = true) }, activeTier)
                                         },
@@ -578,7 +590,7 @@ fun RetroDeckQuickMenu(
                                 ) {
                                     Text(
                                         text = "Tocco: ${RetroDeckShortcutEngine.keyLabel(config.virtualStylus.tapKeyCode)}",
-                                        color = Color(0xFFB5CEE3),
+                                        color = palette.textSecondary,
                                         fontSize = 11.sp,
                                     )
                                     EditorChip(
@@ -628,13 +640,13 @@ fun RetroDeckQuickMenu(
             ) {
                 Text(
                     text = "L1/R1 Sezioni • D-Pad Naviga • A Conferma • B Riprendi",
-                    color = Color(0xFF8AA5BD),
+                    color = palette.textMuted,
                     fontSize = 10.sp,
                 )
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = "Chiudi",
-                    tint = Color(0xFF9AB8D2),
+                    tint = palette.textSecondary,
                     modifier = Modifier.size(18.dp).clickable(onClick = onResume),
                 )
             }
@@ -644,9 +656,10 @@ fun RetroDeckQuickMenu(
 
 @Composable
 private fun QuickSectionHeader(text: String) {
+    val palette = RetroDeckTheme.palette
     Text(
         text = text.uppercase(),
-        color = Color(0xFF8BB6DA),
+        color = palette.accent.copy(alpha = 0.88f),
         fontSize = 10.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = 0.7.sp,
@@ -660,12 +673,15 @@ private fun QuickToggleRow(
     accent: Color,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val palette = RetroDeckTheme.palette
+    val rowShape = RoundedCornerShape(12.dp)
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x18FFFFFF))
+                .clip(rowShape)
+                .background(KairoGlass.Surface)
+                .border(KairoGlass.BorderWidth, KairoGlass.Edge, rowShape)
                 .clickable { onCheckedChange(!checked) }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -673,7 +689,7 @@ private fun QuickToggleRow(
     ) {
         Text(
             text = title,
-            color = Color(0xFFE6F0FA),
+            color = palette.textPrimary,
             fontSize = 12.sp,
             modifier = Modifier.weight(1f),
         )
@@ -684,6 +700,8 @@ private fun QuickToggleRow(
                 SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
                     checkedTrackColor = accent,
+                    uncheckedTrackColor = KairoGlass.SurfaceElevated,
+                    uncheckedBorderColor = KairoGlass.Edge,
                 ),
         )
     }
@@ -698,16 +716,31 @@ private fun QuickMenuActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = RetroDeckTheme.palette
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(KairoGlass.PillRadius)
+    val fillBrush =
+        if (highlighted) {
+            Brush.verticalGradient(
+                colors = listOf(lerp(palette.accentDeep, accent, 0.52f), palette.accentDeep),
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(KairoGlass.SurfaceElevated, KairoGlass.Surface),
+            )
+        }
     Row(
         modifier =
             modifier
                 .focusable(interactionSource = interactions)
                 .clip(shape)
-                .background(if (highlighted) accent else Color(0x28FFFFFF))
-                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else accent.copy(alpha = 0.6f), shape)
+                .background(fillBrush, shape)
+                .border(
+                    width = if (focused) 2.dp else KairoGlass.BorderWidth,
+                    color = if (focused) palette.focusRing else if (highlighted) KairoGlass.EdgeActive else KairoGlass.Edge,
+                    shape = shape,
+                )
                 .clickable(interactionSource = interactions, indication = null, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -716,12 +749,12 @@ private fun QuickMenuActionPill(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (highlighted) Color(0xFF08141E) else Color.White,
+            tint = palette.textPrimary,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = label,
-            color = if (highlighted) Color(0xFF08141E) else Color.White,
+            color = palette.textPrimary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -738,18 +771,19 @@ private fun QuickMenuRowButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val palette = RetroDeckTheme.palette
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier =
             modifier
                 .focusable(enabled = enabled, interactionSource = interactions)
                 .clip(shape)
-                .background(if (focused) accent.copy(alpha = 0.25f) else Color(0x1CFFFFFF))
+                .background(if (focused) accent.copy(alpha = 0.24f) else KairoGlass.Surface)
                 .border(
-                    width = if (focused) 1.8.dp else 1.dp,
-                    color = if (focused) Color.White else accent.copy(alpha = if (enabled) 0.42f else 0.20f),
+                    width = if (focused) 1.8.dp else KairoGlass.BorderWidth,
+                    color = if (focused) palette.focusRing else accent.copy(alpha = if (enabled) 0.42f else 0.18f),
                     shape = shape,
                 )
                 .clickable(enabled = enabled, interactionSource = interactions, indication = null, onClick = onClick)
@@ -760,13 +794,13 @@ private fun QuickMenuRowButton(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (enabled) accent else Color(0xFF7B8E9F),
+            tint = if (enabled) accent else palette.textMuted,
             modifier = Modifier.size(19.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = if (enabled) Color(0xFFF0F6FC) else Color(0xFF8C9EAE),
+                color = if (enabled) palette.textPrimary else palette.textMuted,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -774,7 +808,7 @@ private fun QuickMenuRowButton(
             )
             Text(
                 text = subtitle,
-                color = Color(0xFF9AB4CB),
+                color = palette.textSecondary,
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -35,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
@@ -48,6 +50,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.KairoGlass
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckTheme
 
 /** Spring press feedback shared across Arcadune pills, cards, and icon buttons. */
 @Composable
@@ -130,18 +134,19 @@ fun ArcaduneSystemBadge(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(50)
+    val palette = RetroDeckTheme.palette
+    val shape = RoundedCornerShape(KairoGlass.PillRadius)
     Box(
         modifier =
             modifier
-                .background(ArcaduneColors.Purple.copy(alpha = 0.16f), shape)
-                .border(1.dp, ArcaduneColors.Purple.copy(alpha = 0.45f), shape)
+                .background(palette.badgeBg, shape)
+                .border(KairoGlass.BorderWidth, palette.accent.copy(alpha = 0.48f), shape)
                 .padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = ArcaduneColors.Purple,
+            color = palette.badgeText,
             maxLines = 1,
         )
     }
@@ -157,8 +162,27 @@ fun ArcadunePillButton(
     enabled: Boolean = true,
     height: Dp = 42.dp,
 ) {
-    val shape = RoundedCornerShape(999.dp)
-    val contentColor = if (highlighted) ArcaduneColors.OnAccent else ArcaduneColors.OnSurface
+    val palette = RetroDeckTheme.palette
+    val shape = RoundedCornerShape(KairoGlass.PillRadius)
+    val contentColor = if (highlighted) palette.onAccent else palette.textPrimary
+    val fillBrush =
+        if (highlighted) {
+            Brush.verticalGradient(
+                colors = listOf(lerp(palette.accentDeep, palette.accent, 0.52f), palette.accentDeep),
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(KairoGlass.SurfaceElevated, KairoGlass.Surface),
+            )
+        }
+    val edgeBrush =
+        if (highlighted) {
+            Brush.verticalGradient(
+                colors = listOf(lerp(Color.White, palette.accent, 0.35f).copy(alpha = 0.85f), palette.accent.copy(alpha = 0.55f)),
+            )
+        } else {
+            Brush.verticalGradient(colors = listOf(KairoGlass.Edge, KairoGlass.EdgeBottom))
+        }
     Row(
         modifier =
             modifier
@@ -166,13 +190,11 @@ fun ArcadunePillButton(
                 .then(if (enabled) Modifier else Modifier.alpha(0.45f))
                 .semantics { role = Role.Button }
                 .arcadunePressable(onClick = onClick, enabled = enabled)
-                .background(if (highlighted) ArcaduneColors.Purple else ArcaduneColors.SurfaceHigh, shape)
-                .then(
-                    if (highlighted) {
-                        Modifier
-                    } else {
-                        Modifier.border(1.dp, ArcaduneColors.GlassEdge, shape)
-                    },
+                .background(fillBrush, shape)
+                .border(
+                    width = if (highlighted) KairoGlass.ActiveBorderWidth else KairoGlass.BorderWidth,
+                    brush = edgeBrush,
+                    shape = shape,
                 )
                 .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -209,6 +231,7 @@ fun ArcaduneIconPill(
     enabled: Boolean = true,
     size: Dp = 40.dp,
 ) {
+    val palette = RetroDeckTheme.palette
     Box(
         modifier =
             modifier
@@ -216,14 +239,21 @@ fun ArcaduneIconPill(
                 .then(if (enabled) Modifier else Modifier.alpha(0.45f))
                 .semantics { role = Role.Button }
                 .arcadunePressable(onClick = onClick, enabled = enabled, scaleDown = 0.92f)
-                .background(ArcaduneColors.Surface, CircleShape)
-                .border(1.dp, ArcaduneColors.GlassEdge, CircleShape),
+                .background(
+                    Brush.verticalGradient(colors = listOf(KairoGlass.SurfaceElevated, KairoGlass.Surface)),
+                    CircleShape,
+                )
+                .border(
+                    KairoGlass.BorderWidth,
+                    Brush.verticalGradient(colors = listOf(KairoGlass.Edge, KairoGlass.EdgeBottom)),
+                    CircleShape,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = ArcaduneColors.OnSurface,
+            tint = palette.textPrimary,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -241,7 +271,7 @@ fun ArcaduneRowDivider(
                 .fillMaxWidth()
                 .padding(start = startIndent, end = endIndent)
                 .height(1.dp)
-                .background(Color.White.copy(alpha = 0.07f)),
+                .background(KairoGlass.Divider),
     )
 }
 
@@ -257,8 +287,14 @@ fun ArcaduneDialog(
     dismissButton: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val palette = RetroDeckTheme.palette
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.84f
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(KairoGlass.Radius)
+    val fillBrush =
+        Brush.verticalGradient(
+            colors = listOf(palette.panelElevated.copy(alpha = 0.94f), palette.bgTop.copy(alpha = 0.97f)),
+        )
+    val edgeBrush = Brush.verticalGradient(colors = listOf(KairoGlass.Edge, KairoGlass.EdgeBottom))
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -271,10 +307,11 @@ fun ArcaduneDialog(
                     .widthIn(max = maxWidth)
                     .fillMaxWidth()
                     .heightIn(max = maxHeight)
-                    .border(1.dp, ArcaduneColors.GlassEdge, shape),
+                    .background(fillBrush, shape)
+                    .border(KairoGlass.BorderWidth, edgeBrush, shape),
             shape = shape,
-            color = ArcaduneColors.Surface,
-            contentColor = ArcaduneColors.OnSurface,
+            color = Color.Transparent,
+            contentColor = palette.textPrimary,
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),

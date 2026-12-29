@@ -5,7 +5,7 @@
  * - Single universal game stream across all imported platforms (no forced console selector)
  * - Sorting (Last Played, Name, Import Date, Most Played)
  * - Favorites filter & instant FTS search
- * - Continue Playing strip
+ * - Platform index and recent sessions
  * - Asynchronous save-availability cache (off main thread, zero scroll jank)
  */
 
@@ -15,36 +15,42 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
-import com.swordfish.lemuroid.common.paging.buildFlowPaging
+import androidx.paging.filter
 import com.swordfish.lemuroid.lib.achievements.RetroAchievementsConsoleMap
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.dao.GameListQuery
-import com.swordfish.lemuroid.lib.library.db.dao.GameSearchDao
 import com.swordfish.lemuroid.lib.library.db.dao.GameSortOrder
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+internal fun indexSelection(ids: List<Int>, selectedId: Int?): Int? =
+    selectedId?.takeIf { it in ids } ?: ids.firstOrNull()
+
+internal fun splitIndex(widthDp: Int, heightDp: Int): Boolean = widthDp >= 560 && widthDp > heightDp
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class RetroDeckHomeViewModel(
     private val appContext: Context,
     private val retrogradeDb: RetrogradeDatabase,
@@ -68,57 +74,72 @@ class RetroDeckHomeViewModel(
         )
 
     val favoritesOnly = MutableStateFlow(false)
+    val searchOpen = MutableStateFlow(false)
     val searchQuery = MutableStateFlow("")
+    val platform = MutableStateFlow<String?>(null)
+    val systems = retrogradeDb.gameDao().selectSystemsWithCount()
+        .map { rows -> rows.sortedBy { it.systemId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val selectedGame = MutableStateFlow<Game?>(null)
+    private val details = MutableStateFlow<Game?>(null)
+    val detailsGame: StateFlow<Game?> = details
+    private var selection = KairoSelection()
+    private var detailsObserver: Job? = null
+    internal val launchMode = MutableStateFlow(KairoLaunch.NORMAL)
+    // Paging can publish an empty snapshot during re-entry or search. Keep the
+    // navigation anchor, never the corresponding launch action, across that gap.
+    var preferredId: Int? = null
+        private set
 
     val totalGamesCount: StateFlow<Int> =
         retrogradeDb.gameDao().countGames()
             .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    val favoritesCount: StateFlow<Int> =
-        retrogradeDb.gameDao().countFavorites()
-            .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-
-    val continuePlaying: StateFlow<List<Game>> =
-        retrogradeDb.gameDao().selectFirstFavoritesRecents(5)
-            .combine(retrogradeDb.gameDao().selectFirstUnfavoriteRecents(8)) { favs, others ->
+    val recentGames: StateFlow<List<Game>> =
+        retrogradeDb.gameDao().selectFirstFavoritesRecents(10)
+            .combine(retrogradeDb.gameDao().selectFirstUnfavoriteRecents(10)) { favs, others ->
                 (favs.filter { it.lastPlayedAt != null } + others)
                     .distinctBy { it.id }
                     .sortedByDescending { it.lastPlayedAt ?: 0L }
                     .take(10)
             }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val universalGames: Flow<PagingData<Game>> =
-        combine(
-            sortOrder,
-            favoritesOnly,
-        ) { order, favOnly -> order to favOnly }
-            .flatMapLatest { (order, favOnly) ->
-                buildFlowPaging(PAGE_SIZE, viewModelScope) {
-                    retrogradeDb.gameDao().selectPaged(GameListQuery.all(order, favOnly))
+    // Cache only the latest generation. A cached Pager per keystroke would live until the
+    // ViewModel is destroyed. Filtering the loaded page, not the snapshot, preserves append.
+    val games: Flow<PagingData<Game>> =
+        combine(sortOrder, favoritesOnly, platform, searchQuery) { order, favorites, system, raw ->
+            flow {
+                val query = raw.trim()
+                if (query.isNotEmpty()) {
+                    emit(PagingData.empty<Game>())
+                    delay(150)
+                }
+                val pager = Pager(PagingConfig(PAGE_SIZE, enablePlaceholders = false)) {
+                    when {
+                        query.isNotEmpty() -> retrogradeDb.gameSearchDao().search(query)
+                        system != null -> retrogradeDb.gameDao().selectPaged(GameListQuery.bySystems(listOf(system), order))
+                        else -> retrogradeDb.gameDao().selectPaged(GameListQuery.all(order, favorites))
+                    }
+                }
+                pager.flow.collect { page ->
+                    emit(
+                        page.filter { game ->
+                            (!favorites || game.isFavorite) && (system == null || game.systemId == system)
+                        },
+                    )
                 }
             }
-            .cachedIn(viewModelScope)
-
-    val searchResults: Flow<PagingData<Game>> =
-        searchQuery
-            .debounce(150.milliseconds)
-            .flatMapLatest { query ->
-                if (GameSearchDao.sanitizeFtsQuery(query).isEmpty()) {
-                    flowOf(PagingData.empty())
-                } else {
-                    buildFlowPaging(PAGE_SIZE, viewModelScope) { retrogradeDb.gameSearchDao().search(query) }
-                }
-            }
-            .cachedIn(viewModelScope)
+        }.flatMapLatest { it }.cachedIn(viewModelScope)
 
     /** Lightweight cached map of gameId -> hasSaveFile, populated off main thread. */
     private val saveCache = ConcurrentHashMap<Int, Boolean>()
+    private val lastCheckedSession = mutableMapOf<Int, Long?>()
     val saveAvailability = MutableStateFlow<Map<Int, Boolean>>(emptyMap())
 
     fun checkSaveForGame(game: Game) {
-        if (saveCache.containsKey(game.id)) return
+        if (saveCache.containsKey(game.id) && lastCheckedSession[game.id] == game.lastPlayedAt) return
+        lastCheckedSession[game.id] = game.lastPlayedAt
         saveCache[game.id] = false
         viewModelScope.launch {
             val hasSave =
@@ -128,6 +149,7 @@ class RetroDeckHomeViewModel(
                         info.exists
                     }.getOrDefault(false)
                 }
+            if (lastCheckedSession[game.id] != game.lastPlayedAt) return@launch
             saveCache[game.id] = hasSave
             saveAvailability.value = HashMap(saveCache)
         }
@@ -159,8 +181,53 @@ class RetroDeckHomeViewModel(
     }
 
     fun selectGame(game: Game?) {
+        // A new Paging snapshot must not replace the game under an open sheet.
+        if (selection.detailsId != null) return
+        selection = selection.focus(game?.id)
+        if (game != null) preferredId = game.id
         selectedGame.value = game
         if (game != null) checkSaveForGame(game)
+    }
+
+    fun openDetails(game: Game) = prepareDetails(game, KairoLaunch.NORMAL)
+
+    internal fun prepareDetails(game: Game, mode: KairoLaunch) {
+        detailsObserver?.cancel()
+        selection = selection.select(game.id)
+        preferredId = game.id
+        selectedGame.value = game
+        launchMode.value = mode
+        details.value = game
+        checkSaveForGame(game)
+        detailsObserver = viewModelScope.launch {
+            retrogradeDb.gameDao().selectByIdFlow(game.id).collect { live ->
+                if (!selection.canPlay(game.id)) return@collect
+                if (live == null) {
+                    closeDetails()
+                    selectGame(null)
+                } else {
+                    details.value = live
+                    selectedGame.value = live
+                    checkSaveForGame(live)
+                }
+            }
+        }
+    }
+
+    fun closeDetails() {
+        detailsObserver?.cancel()
+        detailsObserver = null
+        selection = selection.close()
+        details.value = null
+        launchMode.value = KairoLaunch.NORMAL
+    }
+
+    internal fun playFromSheet(id: Int, play: (Game, KairoLaunch) -> Unit) {
+        val game = details.value ?: return
+        if (game.id != id || !selection.canPlay(id)) return
+        val mode = launchMode.value
+        closeDetails()
+        play(game, mode)
     }
 
     fun supportsAchievements(game: Game): Boolean =

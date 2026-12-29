@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.KairoGlass
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckTheme
 
 /**
@@ -350,14 +352,14 @@ fun GameplayHudBannerPill(
     if (banner == null) return
     val palette = RetroDeckTheme.palette
     val accent = if (banner.isWarning) palette.warning else palette.accent
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(KairoGlass.PillRadius)
 
     Row(
         modifier =
             modifier
                 .clip(shape)
-                .background(Color(0xDD0D1622))
-                .border(1.dp, accent.copy(alpha = 0.72f), shape)
+                .background(palette.bgTop.copy(alpha = 0.90f))
+                .border(KairoGlass.BorderWidth, accent.copy(alpha = 0.72f), shape)
                 .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -370,14 +372,14 @@ fun GameplayHudBannerPill(
         )
         Text(
             text = banner.title,
-            color = Color(0xFFF0F6FC),
+            color = palette.textPrimary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
         )
         if (!banner.subtitle.isNullOrBlank()) {
             Text(
                 text = "• ${banner.subtitle}",
-                color = Color(0xFFA8C2D8),
+                color = palette.textSecondary,
                 fontSize = 11.sp,
             )
         }
@@ -391,18 +393,26 @@ fun ControllerDisconnectedPauseOverlay(
     modifier: Modifier = Modifier,
 ) {
     val palette = RetroDeckTheme.palette
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(KairoGlass.Radius)
+    val fillBrush =
+        Brush.verticalGradient(
+            colors = listOf(palette.panelElevated.copy(alpha = 0.94f), palette.bgTop.copy(alpha = 0.96f)),
+        )
+    val edgeBrush =
+        Brush.verticalGradient(
+            colors = listOf(KairoGlass.EdgeActive.copy(alpha = 0.75f), KairoGlass.EdgeBottom),
+        )
 
     Box(
-        modifier = modifier.fillMaxSize().background(Color(0x88070C14)),
+        modifier = modifier.fillMaxSize().background(palette.bgTop.copy(alpha = 0.62f)),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier =
                 Modifier
                     .clip(shape)
-                    .background(Color(0xEB101B29))
-                    .border(1.2.dp, palette.accent.copy(alpha = 0.75f), shape)
+                    .background(fillBrush, shape)
+                    .border(KairoGlass.ActiveBorderWidth, edgeBrush, shape)
                     .clickable(onClick = onResumeWithTouch)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -417,13 +427,13 @@ fun ControllerDisconnectedPauseOverlay(
             androidx.compose.foundation.layout.Column {
                 Text(
                     text = "Controller scollegato — Partita in pausa",
-                    color = Color(0xFFF2F7FC),
+                    color = palette.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = "Ricollega il controller oppure tocca qui per continuare con il touch",
-                    color = Color(0xFFA8C2D8),
+                    color = palette.textSecondary,
                     fontSize = 12.sp,
                 )
             }

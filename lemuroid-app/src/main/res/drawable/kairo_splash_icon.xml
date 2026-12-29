@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Android 12+ splash icon (safe circle centered at 144,144, diameter 160dp) -->
+    <path android:pathData="M144,144m-76,0a76,76 0,1 1,152 0a76,76 0,1 1,-152 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="144"
+                android:centerY="144"
+                android:gradientRadius="76">
+                <item android:color="#3D56CFF5" android:offset="0.0" />
+                <item android:color="#1418628A" android:offset="0.6" />
+                <item android:color="#00071A2B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Thin glass ring accent -->
+    <path
+        android:pathData="M144,144m-62,0a62,62 0,1 1,124 0a62,62 0,1 1,-124 0"
+        android:strokeColor="#38A8E2FF"
+        android:strokeWidth="1.5" />
+
+    <!-- Centered Kairo line gamepad mark (scaled ~1.65x into safe circle) -->
+    <group
+        android:translateX="55"
+        android:translateY="52"
+        android:scaleX="1.65"
+        android:scaleY="1.65">
+        <path
+            android:pathData="M42,41 L66,41 C74,41 80,47 81,56 C82,63 79,69 74,70 C69,71 65,67 62,62 C60,59.5 48,59.5 46,62 C43,67 39,71 34,70 C29,69 26,63 27,56 C28,47 34,41 42,41 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="54"
+                    android:startY="41"
+                    android:endX="54"
+                    android:endY="70">
+                    <item android:color="#5256CFF5" android:offset="0.0" />
+                    <item android:color="#140C354D" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M42,41 L66,41 C74,41 80,47 81,56 C82,63 79,69 74,70 C69,71 65,67 62,62 C60,59.5 48,59.5 46,62 C43,67 39,71 34,70 C29,69 26,63 27,56 C28,47 34,41 42,41 Z"
+            android:strokeColor="#4A56CFF5"
+            android:strokeWidth="5.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M42,41 L66,41 C74,41 80,47 81,56 C82,63 79,69 74,70 C69,71 65,67 62,62 C60,59.5 48,59.5 46,62 C43,67 39,71 34,70 C29,69 26,63 27,56 C28,47 34,41 42,41 Z"
+            android:strokeColor="#FFF5FAFF"
+            android:strokeWidth="3.0"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M36.7,52 L44.3,52 M40.5,48.2 L40.5,55.8"
+            android:strokeColor="#FFF5FAFF"
+            android:strokeWidth="2.7"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M69.5,48 A2.0,2.0 0,1 1,69.49 48 Z"
+            android:fillColor="#FFF5FAFF" />
+        <path
+            android:pathData="M64.8,52.3 A2.0,2.0 0,1 1,64.79 52.3 Z"
+            android:fillColor="#FFF5FAFF" />
+    </group>
+</vector>

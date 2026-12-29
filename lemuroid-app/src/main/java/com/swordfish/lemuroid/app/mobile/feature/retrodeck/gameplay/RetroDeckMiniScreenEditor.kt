@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.KairoGlass
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckTheme
 import kotlin.math.roundToInt
 
@@ -176,15 +178,25 @@ fun RetroDeckMiniScreenEditor(
         }
 
         // Top edit-mode badge (unmistakably distinguishes Edit Mode from gameplay stylus mode)
+        val pillShape = RoundedCornerShape(KairoGlass.PillRadius)
+        val panelShape = RoundedCornerShape(KairoGlass.Radius)
+        val panelFill =
+            Brush.verticalGradient(
+                colors = listOf(palette.panelElevated.copy(alpha = 0.92f), palette.bgTop.copy(alpha = 0.95f)),
+            )
+        val panelEdge =
+            Brush.verticalGradient(
+                colors = listOf(KairoGlass.Edge, KairoGlass.EdgeBottom),
+            )
         Row(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
                     .safeDrawingPadding()
                     .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xE60B1522))
-                    .border(1.2.dp, palette.accent, RoundedCornerShape(999.dp))
+                    .clip(pillShape)
+                    .background(palette.bgTop.copy(alpha = 0.90f))
+                    .border(KairoGlass.ActiveBorderWidth, palette.accent.copy(alpha = 0.78f), pillShape)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -197,12 +209,12 @@ fun RetroDeckMiniScreenEditor(
             )
             Text(
                 text = if (isDualSplit) "Trascina orizzontalmente per bilanciare" else "Trascina per spostare • Pizzica per ridimensionare",
-                color = Color(0xFFD6E6F5),
+                color = palette.textSecondary,
                 fontSize = 11.sp,
             )
         }
 
-        // Compact floating bottom glass panel (DS/PSP minimalist rail)
+        // Compact floating bottom glass panel (Kairo OS deep-cyan glass rail, zero blur)
         Column(
             modifier =
                 Modifier
@@ -211,9 +223,9 @@ fun RetroDeckMiniScreenEditor(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .widthIn(max = 680.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xEB0E1826))
-                    .border(1.dp, palette.accent.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                    .clip(panelShape)
+                    .background(panelFill, panelShape)
+                    .border(KairoGlass.BorderWidth, panelEdge, panelShape)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -236,7 +248,7 @@ fun RetroDeckMiniScreenEditor(
                     EditorChip(
                         label = tier.label,
                         selected = activeTier == tier,
-                        accent = Color(0xFF5CD09C),
+                        accent = palette.success,
                         onClick = { onSelectTier(tier) },
                     )
                 }
@@ -311,7 +323,7 @@ fun RetroDeckMiniScreenEditor(
                         EditorChip(
                             label = aspect.label,
                             selected = mini.aspectMode == aspect,
-                            accent = Color(0xFFE4BA5A),
+                            accent = palette.gold,
                             onClick = {
                                 onUpdateMiniLive { it.copy(aspectMode = aspect) }
                                 onPersistMini()
@@ -331,14 +343,14 @@ fun RetroDeckMiniScreenEditor(
                     EditorChip(
                         label = preset.name,
                         selected = false,
-                        accent = Color(0xFF9AC2E6),
+                        accent = palette.textSecondary,
                         onClick = { onApplyPreset(preset) },
                     )
                 }
                 EditorChip(
                     label = "+ Salva Preset",
                     selected = false,
-                    accent = Color(0xFF5CD09C),
+                    accent = palette.success,
                     onClick = {
                         val nextName = "Custom ${mini.presets.size + 1}"
                         onSavePreset(nextName)
@@ -374,10 +386,11 @@ internal fun CompactSliderBlock(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = RetroDeckTheme.palette
     Column(modifier = modifier) {
         Text(
             text = label,
-            color = Color(0xFFD8E8F6),
+            color = palette.textPrimary,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -391,7 +404,7 @@ internal fun CompactSliderBlock(
                 SliderDefaults.colors(
                     thumbColor = accent,
                     activeTrackColor = accent,
-                    inactiveTrackColor = Color(0x38FFFFFF),
+                    inactiveTrackColor = KairoGlass.Divider,
                 ),
         )
     }
@@ -405,20 +418,21 @@ internal fun EditorChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val palette = RetroDeckTheme.palette
+    val shape = RoundedCornerShape(KairoGlass.PillRadius)
     Box(
         modifier =
             modifier
                 .clip(shape)
-                .background(if (selected) accent.copy(alpha = 0.28f) else Color(0x22FFFFFF))
-                .border(1.dp, if (selected) accent else Color(0x33FFFFFF), shape)
+                .background(if (selected) accent.copy(alpha = 0.28f) else KairoGlass.SurfaceElevated.copy(alpha = 0.72f))
+                .border(KairoGlass.BorderWidth, if (selected) accent else KairoGlass.Edge, shape)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 11.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = if (selected) Color.White else Color(0xFFD0E0EE),
+            color = if (selected) palette.textPrimary else palette.textSecondary,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,

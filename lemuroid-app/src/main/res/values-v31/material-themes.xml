@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LemuroidMaterialTheme" parent="LemuroidMaterialTheme.Base">
+        <item name="android:windowBackground">@color/lemuroid_launcher_background</item>
+        <item name="android:windowSplashScreenBackground">@color/lemuroid_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/kairo_splash_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/lemuroid_launcher_background</item>
+    </style>
+</resources>

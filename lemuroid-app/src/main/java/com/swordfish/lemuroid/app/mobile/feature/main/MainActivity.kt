@@ -1,28 +1,31 @@
 package com.swordfish.lemuroid.app.mobile.feature.main
 
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -36,6 +39,10 @@ import com.swordfish.lemuroid.app.mobile.feature.home.HomeNotices
 import com.swordfish.lemuroid.app.mobile.feature.home.HomeViewModel
 import com.swordfish.lemuroid.app.mobile.feature.library.LibraryScreen
 import com.swordfish.lemuroid.app.mobile.feature.library.LibraryViewModel
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.IndexStick
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.StickDirection
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.home.KairoLaunch
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.home.RetroDeckHomeViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.achievements.RetroAchievementsSettingsScreen
 import com.swordfish.lemuroid.app.mobile.feature.settings.achievements.RetroAchievementsSettingsViewModel
 import com.swordfish.lemuroid.app.mobile.feature.settings.advanced.AdvancedSettingsScreen
@@ -83,6 +90,7 @@ import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import dagger.Provides
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -123,49 +131,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     private val reviewManager = ReviewManager()
 
-    // What to do once Android has answered the microphone question (grant or refusal, the game starts either way).
-    private var afterMicrophoneAnswer: (() -> Unit)? = null
-
-    private val microphoneRequest =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            afterMicrophoneAnswer?.invoke()
-            afterMicrophoneAnswer = null
-        }
-
-    /**
-     * Starts a game. The very first time a game that can use the microphone (the DS) starts, Android
-     * asks for it; the question is asked only once, a refusal is final and the game starts without it.
-     */
+    /** Starts a game immediately without runtime microphone permission prompts. */
     private fun startGame(
         game: Game,
         start: (Game) -> Unit,
     ) {
-        lifecycleScope.launch {
-            if (shouldAskForMicrophone(game)) {
-                afterMicrophoneAnswer = { start(game) }
-                microphoneRequest.launch(Manifest.permission.RECORD_AUDIO)
-            } else {
-                start(game)
-            }
-        }
-    }
-
-    private suspend fun shouldAskForMicrophone(game: Game): Boolean {
-        val prefs = SharedPreferencesHelper.getLegacySharedPreferences(applicationContext)
-        if (prefs.getBoolean(MICROPHONE_ASKED_KEY, false)) return false
-        val granted =
-            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
-        if (granted) return false
-        val canUseMicrophone =
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    coresSelection.getCoreConfigForSystem(GameSystem.findById(game.systemId)).supportsMicrophone
-                }.getOrDefault(false)
-            }
-        if (!canUseMicrophone) return false
-        prefs.edit().putBoolean(MICROPHONE_ASKED_KEY, true).apply()
-        return true
+        start(game)
     }
 
     private val mainViewModel: MainViewModel by viewModels {
@@ -253,8 +224,24 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 selectedGameState.value = game
             }
 
+            val retroDeckHomeViewModel: RetroDeckHomeViewModel =
+                viewModel(factory = RetroDeckHomeViewModel.Factory(applicationContext, retrogradeDb, savesManager))
+            val prepareLaunch = { game: Game, mode: KairoLaunch ->
+                if (currentRoute != MainRoute.HOME) {
+                    navController.popBackStack(MainRoute.HOME.route, inclusive = false)
+                }
+                retroDeckHomeViewModel.prepareDetails(game, mode)
+            }
             val onGameClick = { game: Game ->
-                startGame(game) { gameInteractor.onGamePlay(it) }
+                retroDeckHomeViewModel.playFromSheet(game.id) { selected, mode ->
+                    startGame(selected) {
+                        when (mode) {
+                            KairoLaunch.NORMAL -> gameInteractor.onGamePlay(it)
+                            KairoLaunch.RESUME -> gameInteractor.onGameQuickResume(it)
+                            KairoLaunch.RESTART -> gameInteractor.onGameRestart(it)
+                        }
+                    }
+                }
             }
 
             val onHelpPressed = {
@@ -292,15 +279,6 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                     composable(MainRoute.HOME) {
                         val homeViewModel: HomeViewModel =
                             viewModel(factory = HomeViewModel.Factory(applicationContext, retrogradeDb, coresSelection))
-                        val retroDeckHomeViewModel: com.swordfish.lemuroid.app.mobile.feature.retrodeck.home.RetroDeckHomeViewModel =
-                            viewModel(
-                                factory =
-                                    com.swordfish.lemuroid.app.mobile.feature.retrodeck.home.RetroDeckHomeViewModel.Factory(
-                                        applicationContext,
-                                        retrogradeDb,
-                                        savesManager,
-                                    ),
-                            )
                         val homeSettingsViewModel: SettingsViewModel =
                             viewModel(
                                 factory =
@@ -328,6 +306,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             navController = navController,
                             operationInProgress = mainUIState.operationInProgress,
                             onGamePlay = onGameClick,
+                            onFavoriteToggle = { game, favorite -> gameInteractor.onFavoriteToggle(game, favorite) },
+                            stickNavigation = { restoreRow -> LauncherStickNavigation(restoreRow) },
                             onGameContextMenu = onGameLongClick,
                             onOpenAbout = onHelpPressed,
                             onApplyImmersiveMode = { applyImmersiveMode(it) },
@@ -560,9 +540,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 selectedGameState = selectedGameState,
                 liveGame = liveSelectedGame,
                 shortcutSupported = gameInteractor.supportShortcuts(),
-                onGamePlay = { game -> startGame(game) { gameInteractor.onGamePlay(it) } },
-                onGameQuickResume = { game -> startGame(game) { gameInteractor.onGameQuickResume(it) } },
-                onGameRestart = { game -> startGame(game) { gameInteractor.onGameRestart(it) } },
+                onGamePlay = { prepareLaunch(it, KairoLaunch.NORMAL) },
+                onGameQuickResume = { prepareLaunch(it, KairoLaunch.RESUME) },
+                onGameRestart = { prepareLaunch(it, KairoLaunch.RESTART) },
                 onFavoriteToggle = { game: Game, isFavorite: Boolean ->
                     gameInteractor.onFavoriteToggle(game, isFavorite)
                 },
@@ -581,23 +561,86 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
     override fun activity(): Activity = this
 
-    // A gamepad's shoulder buttons turn the main tabs (LibraryPageKeys);
-    // B/X/Y/START shortcuts are handled by RetroDeckControllerKeys.
-    override fun onKeyDown(
-        keyCode: Int,
-        event: android.view.KeyEvent,
-    ): Boolean =
-        com.swordfish.lemuroid.app.mobile.feature.retrodeck.RetroDeckControllerKeys.handle(event) ||
-            com.swordfish.lemuroid.app.mobile.feature.library.LibraryPageKeys.handle(event) ||
-            super.onKeyDown(keyCode, event)
+    // Installed only while the launcher route is visible. GameActivity owns its
+    // own analog input and must never receive synthesized navigation events.
+    private val stick = IndexStick()
+    private var stickDevice = -1
+    private var stickNavigationActive = false
+    private val stickDirection = mutableStateOf<StickDirection?>(null)
 
-    override fun onKeyUp(
-        keyCode: Int,
-        event: android.view.KeyEvent,
-    ): Boolean =
+    private fun releaseStick() {
+        stick.reset()
+        stickDirection.value = null
+        stickDevice = -1
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) releaseStick()
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!stickNavigationActive || !hasWindowFocus() || currentFocus?.onCheckIsTextEditor() == true ||
+            !event.isFromSource(InputDevice.SOURCE_JOYSTICK) ||
+            event.actionMasked != MotionEvent.ACTION_MOVE
+        ) return super.onGenericMotionEvent(event)
+
+        if (stickDevice != event.deviceId) releaseStick()
+        stickDevice = event.deviceId
+        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        stickDirection.value = if (hatX != 0f || hatY != 0f) {
+            stick.move(hatX, hatY)
+        } else {
+            stick.move(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
+        }
+        return true
+    }
+
+    @Composable
+    private fun LauncherStickNavigation(restoreRow: Boolean) {
+        val focus = LocalFocusManager.current
+        val input = LocalInputModeManager.current
+        DisposableEffect(restoreRow) {
+            stickNavigationActive = true
+            onDispose {
+                stickNavigationActive = false
+                releaseStick()
+            }
+        }
+        val held = stickDirection.value
+        LaunchedEffect(held) {
+            val direction = when (held) {
+                StickDirection.LEFT -> FocusDirection.Left
+                StickDirection.RIGHT -> FocusDirection.Right
+                StickDirection.UP -> FocusDirection.Up
+                StickDirection.DOWN -> FocusDirection.Down
+                null -> return@LaunchedEffect
+            }
+            // The first deflection after touch restores the selected row.
+            if (input.inputMode == InputMode.Touch) {
+                input.requestInputMode(InputMode.Keyboard)
+                if (!restoreRow) focus.moveFocus(direction)
+            } else {
+                focus.moveFocus(direction)
+            }
+            delay(350)
+            while (hasWindowFocus() && currentFocus?.onCheckIsTextEditor() != true &&
+                InputDevice.getDevice(stickDevice) != null && stickDirection.value == held
+            ) {
+                focus.moveFocus(direction)
+                delay(110)
+            }
+            if (stickDirection.value == held) releaseStick()
+        }
+    }
+
+    // A gamepad's shoulder buttons turn the main tabs (LibraryPageKeys);
+    // B/X/Y/START shortcuts are handled by RetroDeckControllerKeys before Compose consumes them.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
         com.swordfish.lemuroid.app.mobile.feature.retrodeck.RetroDeckControllerKeys.handle(event) ||
             com.swordfish.lemuroid.app.mobile.feature.library.LibraryPageKeys.handle(event) ||
-            super.onKeyUp(keyCode, event)
+            super.dispatchKeyEvent(event)
 
     override fun isBusy(): Boolean = mainViewModel.state.value.operationInProgress ?: false
 
@@ -649,4 +692,3 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 }
 
 /** Set once the microphone question has been asked, so a refusal is never asked about again. */
-private const val MICROPHONE_ASKED_KEY = "microphone_permission_asked"

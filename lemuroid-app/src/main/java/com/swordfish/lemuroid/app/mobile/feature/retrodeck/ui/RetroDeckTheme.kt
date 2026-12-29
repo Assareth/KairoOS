@@ -1,7 +1,8 @@
 /*
  * RetroDeckTheme.kt
  *
- * RetroDeck OS Design System — centralized tokens, palettes, and theme manager.
+ * Kairo OS Design System — deep ocean-blue/teal glass tokens, Glacier Slate AMOLED,
+ * motion timings, and persistent frontend preferences (enum IDs preserved).
  * Built as a fork of Arcadune (GPLv3).
  */
 
@@ -19,7 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
-/** The three refined RetroDeck OS 2006→2026 handheld firmware themes. */
+/** The three official Kairo OS themes (enum IDs preserved for persisted preferences). */
 enum class RetroDeckThemeId(
     val title: String,
     val year: String,
@@ -27,21 +28,21 @@ enum class RetroDeckThemeId(
     val isLight: Boolean,
 ) {
     ICE_BLUE_2004(
-        title = "Aero Rail",
-        year = "2006",
-        subtitle = "Ice blue, bianco perla, argento chiaro e onda satinata ispirata a PSP e DS",
-        isLight = true,
+        title = "Kairo Ocean",
+        year = "2026",
+        subtitle = "Blu oceano profondo, vetro sottile e accenti ciano glaciale",
+        isLight = false,
     ),
     ATOMIC_PURPLE_1999(
-        title = "Pearl Deck",
-        year = "2005",
-        subtitle = "Bianco perla luminoso, cornice argento e mensola giochi nitida stile DS Lite",
-        isLight = true,
+        title = "Abyssal Indigo",
+        year = "2026",
+        subtitle = "Indaco notturno traslucido con riflessi azzurro-ghiaccio",
+        isLight = false,
     ),
     CLASSIC_POCKET_1989(
         title = "Glacier Slate",
-        year = "2006",
-        subtitle = "Variante fredda in acciaio blu ardesia con accenti turchesi per gioco serale",
+        year = "AMOLED",
+        subtitle = "Base nero puro AMOLED con superfici in vetro e accenti ciano",
         isLight = false,
     ),
 }
@@ -85,99 +86,102 @@ data class RetroDeckPalette(
     val error: Color,
 )
 
+/** Default Kairo OS theme: rich deep ocean blue/teal surfaces, white ink, glacial cyan glass. */
 val IceBlue2004Palette =
     RetroDeckPalette(
         id = RetroDeckThemeId.ICE_BLUE_2004,
-        bgTop = Color(0xFFE8F3FC),
-        bgBottom = Color(0xFFCBE0F2),
-        bgStripe = Color(0x3869ACE0),
-        shellSurface = Color(0xB8DDEBF8),
-        panel = Color(0xC2F4F9FE),
-        panelElevated = Color(0xDCEFF6FC),
-        bevelHighlight = Color(0xCCFFFFFF),
-        bevelShadow = Color(0x6B80A0C0),
-        border = Color(0x7588A8C8),
-        statusBarBg = Color(0xC8ECF5FD),
-        navStripBg = Color(0xBFE1EEFA),
-        navActiveBg = Color(0xFF1F78BF),
-        accent = Color(0xFF1F78BF),
-        accentDeep = Color(0xFF134E82),
+        bgTop = Color(0xFF061522),
+        bgBottom = Color(0xFF0C2B3F),
+        bgStripe = Color(0xFF10354D),
+        shellSurface = Color(0xCC071A2A),
+        panel = Color(0xA60B2336),
+        panelElevated = Color(0xC411354F),
+        bevelHighlight = Color(0x47C6EBFF),
+        bevelShadow = Color(0x66020A12),
+        border = Color(0x3DB2E2FF),
+        statusBarBg = Color(0x88071B2C),
+        navStripBg = Color(0x00000000),
+        navActiveBg = Color(0xFF56CFF5),
+        accent = Color(0xFF56CFF5),
+        accentDeep = Color(0xFF1E7BA6),
         onAccent = Color(0xFFFFFFFF),
-        accentSoft = Color(0x221F78BF),
-        focusRing = Color(0xFF0E7CC2),
-        focusGlow = Color(0x4226A6D6),
-        textPrimary = Color(0xFF122438),
-        textSecondary = Color(0xFF3D5875),
-        textMuted = Color(0xFF5E7996),
-        badgeBg = Color(0x221F78BF),
-        badgeText = Color(0xFF14548B),
-        gold = Color(0xFFB57D00),
-        success = Color(0xFF1C7C52),
-        warning = Color(0xFFB7791F),
-        error = Color(0xFFC0392B),
+        accentSoft = Color(0x3D56CFF5),
+        focusRing = Color(0xFFC4F2FF),
+        focusGlow = Color(0x4D56CFF5),
+        textPrimary = Color(0xFFF5FAFF),
+        textSecondary = Color(0xFFBCD4E4),
+        textMuted = Color(0xFF88A9BE),
+        badgeBg = Color(0x52123A54),
+        badgeText = Color(0xFFD6F2FF),
+        gold = Color(0xFFF0C45A),
+        success = Color(0xFF4FE0A0),
+        warning = Color(0xFFF4B65E),
+        error = Color(0xFFFF7A85),
     )
 
+/** Alternate deep midnight-indigo glass theme with cool sky-blue highlights. */
 val AtomicPurple1999Palette =
     RetroDeckPalette(
         id = RetroDeckThemeId.ATOMIC_PURPLE_1999,
-        bgTop = Color(0xFFF4F8FC),
-        bgBottom = Color(0xFFDFECF7),
-        bgStripe = Color(0x40C9DDF0),
-        shellSurface = Color(0xC4E5EFF8),
-        panel = Color(0xE0FFFFFF),
-        panelElevated = Color(0xF5FFFFFF),
-        bevelHighlight = Color(0xFFFFFFFF),
-        bevelShadow = Color(0x75A8BED4),
-        border = Color(0xFFB9CDE0),
-        statusBarBg = Color(0xE2F4F8FC),
-        navStripBg = Color(0xE6E8F1FA),
-        navActiveBg = Color(0xFF2876C4),
-        accent = Color(0xFF2876C4),
-        accentDeep = Color(0xFF1B528C),
+        bgTop = Color(0xFF070F20),
+        bgBottom = Color(0xFF132240),
+        bgStripe = Color(0xFF1A2D52),
+        shellSurface = Color(0xCC091326),
+        panel = Color(0xA60D1A33),
+        panelElevated = Color(0xC416294C),
+        bevelHighlight = Color(0x45C5D8FF),
+        bevelShadow = Color(0x6603060F),
+        border = Color(0x3DAEC9FF),
+        statusBarBg = Color(0x88091326),
+        navStripBg = Color(0x00000000),
+        navActiveBg = Color(0xFF7CB4FF),
+        accent = Color(0xFF7CB4FF),
+        accentDeep = Color(0xFF2F5FA8),
         onAccent = Color(0xFFFFFFFF),
-        accentSoft = Color(0x1F2876C4),
-        focusRing = Color(0xFF1973CC),
-        focusGlow = Color(0x382891EB),
-        textPrimary = Color(0xFF182A3E),
-        textSecondary = Color(0xFF4C637C),
-        textMuted = Color(0xFF6F869E),
-        badgeBg = Color(0x1F2876C4),
-        badgeText = Color(0xFF1B528C),
-        gold = Color(0xFFB88400),
-        success = Color(0xFF1F8256),
-        warning = Color(0xFFB7791F),
-        error = Color(0xFFC0392B),
+        accentSoft = Color(0x3D7CB4FF),
+        focusRing = Color(0xFFD4E6FF),
+        focusGlow = Color(0x4D7CB4FF),
+        textPrimary = Color(0xFFF5F8FF),
+        textSecondary = Color(0xFFBECAE0),
+        textMuted = Color(0xFF8899BA),
+        badgeBg = Color(0x521A2F57),
+        badgeText = Color(0xFFD8E6FF),
+        gold = Color(0xFFF0C45A),
+        success = Color(0xFF4FE0A0),
+        warning = Color(0xFFF4B65E),
+        error = Color(0xFFFF7A85),
     )
 
+/** Dark AMOLED theme: pure black base, deep ocean-slate glass panels, glacial cyan accent. */
 val ClassicPocket1989Palette =
     RetroDeckPalette(
         id = RetroDeckThemeId.CLASSIC_POCKET_1989,
-        bgTop = Color(0xFF131E2B),
-        bgBottom = Color(0xFF0B121B),
-        bgStripe = Color(0x2454A4DA),
-        shellSurface = Color(0x85090F16),
-        panel = Color(0xCC192636),
-        panelElevated = Color(0xE01F2F42),
-        bevelHighlight = Color(0x36B9DEF8),
-        bevelShadow = Color(0x9905090E),
-        border = Color(0x3D94B8D6),
-        statusBarBg = Color(0xD60D151F),
-        navStripBg = Color(0xC8111B27),
-        navActiveBg = Color(0xFF5CC4E0),
-        accent = Color(0xFF5CC4E0),
-        accentDeep = Color(0xFF2A7D9C),
-        onAccent = Color(0xFF091722),
-        accentSoft = Color(0x295CC4E0),
-        focusRing = Color(0xFF6AD4EE),
-        focusGlow = Color(0x425CC4E0),
-        textPrimary = Color(0xFFEDF4FA),
-        textSecondary = Color(0xFFA9C0D6),
-        textMuted = Color(0xFF7691AB),
-        badgeBg = Color(0x295CC4E0),
-        badgeText = Color(0xFF9BE2F4),
-        gold = Color(0xFFE4BA5A),
-        success = Color(0xFF5CD09C),
-        warning = Color(0xFFF2B866),
+        bgTop = Color(0xFF000000),
+        bgBottom = Color(0xFF000000),
+        bgStripe = Color(0xFF08121B),
+        shellSurface = Color(0xCC050B11),
+        panel = Color(0xB807111A),
+        panelElevated = Color(0xCC0E1E2B),
+        bevelHighlight = Color(0x3FAEDFFF),
+        bevelShadow = Color(0x80000000),
+        border = Color(0x339CD4F2),
+        statusBarBg = Color(0x99000000),
+        navStripBg = Color(0x00000000),
+        navActiveBg = Color(0xFF4FD8F5),
+        accent = Color(0xFF4FD8F5),
+        accentDeep = Color(0xFF1D89A8),
+        onAccent = Color(0xFFFFFFFF),
+        accentSoft = Color(0x384FD8F5),
+        focusRing = Color(0xFFE0F8FF),
+        focusGlow = Color(0x454FD8F5),
+        textPrimary = Color(0xFFF4FAFF),
+        textSecondary = Color(0xFFAEC7D9),
+        textMuted = Color(0xFF7794AA),
+        badgeBg = Color(0x660B2331),
+        badgeText = Color(0xFFBEEFFF),
+        gold = Color(0xFFEEC155),
+        success = Color(0xFF4FE0A0),
+        warning = Color(0xFFF4B65E),
         error = Color(0xFFFF7A85),
     )
 
@@ -206,7 +210,7 @@ fun materialColorSchemeFor(palette: RetroDeckPalette): ColorScheme =
             surfaceVariant = palette.panelElevated,
             onSurfaceVariant = palette.textSecondary,
             outline = palette.border,
-            outlineVariant = palette.bevelShadow.copy(alpha = 0.45f),
+            outlineVariant = palette.bevelShadow,
             error = palette.error,
         )
     } else {
@@ -216,7 +220,7 @@ fun materialColorSchemeFor(palette: RetroDeckPalette): ColorScheme =
             primaryContainer = palette.accentSoft,
             onPrimaryContainer = palette.textPrimary,
             secondary = palette.accentDeep,
-            onSecondary = palette.textPrimary,
+            onSecondary = palette.onAccent,
             secondaryContainer = palette.badgeBg,
             onSecondaryContainer = palette.badgeText,
             background = palette.bgTop,
@@ -226,26 +230,37 @@ fun materialColorSchemeFor(palette: RetroDeckPalette): ColorScheme =
             surfaceVariant = palette.panelElevated,
             onSurfaceVariant = palette.textSecondary,
             outline = palette.border,
-            outlineVariant = palette.bevelShadow.copy(alpha = 0.6f),
+            outlineVariant = palette.bevelHighlight,
             error = palette.error,
         )
     }
 
+/** Centralized motion timings and focus scale for Kairo OS transitions. */
+object RetroDeckMotion {
+    const val FocusMs = 150
+    const val ArtMs = 420
+    const val SectionMs = 240
+    const val PanelMs = 260
+    const val FocusScale = 1.06f
+}
+
 object RetroDeckTokens {
     val RadiusSmall = 8.dp
-    val RadiusMedium = 12.dp
-    val RadiusLarge = 16.dp
+    val RadiusMedium = 14.dp
+    val RadiusLarge = 20.dp
     val RadiusPill = 999.dp
+    val ChamferSmall = 10.dp
+    val ChamferMedium = 14.dp
     val BorderWidth = 1.dp
-    val FocusBorderWidth = 2.5.dp
+    val FocusBorderWidth = 1.5.dp
     val SpaceXS = 4.dp
     val SpaceSM = 8.dp
     val SpaceMD = 12.dp
     val SpaceLG = 16.dp
     val SpaceXL = 20.dp
-    val TopBarHeight = 46.dp
+    val TopBarHeight = 56.dp
     val NavBarHeight = 44.dp
-    val HintBarHeight = 34.dp
+    val HintBarHeight = 64.dp
 }
 
 val LocalRetroDeckPalette = staticCompositionLocalOf { IceBlue2004Palette }
@@ -256,7 +271,7 @@ object RetroDeckTheme {
         get() = LocalRetroDeckPalette.current
 }
 
-/** Persistent preferences for RetroDeck OS frontend customization. */
+/** Persistent preferences for Kairo OS frontend customization. */
 object RetroDeckPreferences {
     private const val KEY_THEME = "retrodeck_theme_id"
     private const val KEY_UI_SFX = "retrodeck_ui_sfx_enabled"
@@ -264,6 +279,7 @@ object RetroDeckPreferences {
     private const val KEY_GLYPH_STYLE = "retrodeck_glyph_style"
     private const val KEY_IMMERSIVE_LAUNCHER = "retrodeck_immersive_launcher"
     private const val KEY_HINT_BAR = "retrodeck_show_hint_bar"
+    private const val KEY_LIGHT_MODE = "retrodeck_light_mode_enabled"
 
     val currentTheme = mutableStateOf(RetroDeckThemeId.ICE_BLUE_2004)
     val uiSfxEnabled = mutableStateOf(true)
@@ -271,6 +287,9 @@ object RetroDeckPreferences {
     val glyphStyle = mutableStateOf(RetroDeckGlyphStyle.AUTO)
     val immersiveLauncher = mutableStateOf(true)
     val showHintBar = mutableStateOf(true)
+
+    /** Lightweight graphics mode ("Grafica leggera"): skips animations & home backdrop. Distinct from light theme. */
+    val lightModeEnabled = mutableStateOf(false)
 
     @Volatile
     private var loaded = false
@@ -289,6 +308,7 @@ object RetroDeckPreferences {
                 ?: RetroDeckGlyphStyle.AUTO
         immersiveLauncher.value = prefs.getBoolean(KEY_IMMERSIVE_LAUNCHER, true)
         showHintBar.value = prefs.getBoolean(KEY_HINT_BAR, true)
+        lightModeEnabled.value = prefs.getBoolean(KEY_LIGHT_MODE, false)
         loaded = true
     }
 
@@ -348,5 +368,14 @@ object RetroDeckPreferences {
         showHintBar.value = enabled
         SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
             .edit().putBoolean(KEY_HINT_BAR, enabled).apply()
+    }
+
+    fun setLightModeEnabled(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        lightModeEnabled.value = enabled
+        SharedPreferencesHelper.getSharedPreferences(context.applicationContext)
+            .edit().putBoolean(KEY_LIGHT_MODE, enabled).apply()
     }
 }

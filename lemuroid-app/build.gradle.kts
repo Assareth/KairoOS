@@ -148,12 +148,12 @@ android {
             // Without keystore.properties, release builds are signed with the debug key.
             signingConfig = signingConfigs[if (hasReleaseKey) "release" else "debug"]
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            resValue("string", "lemuroid_name", "RetroDeck OS")
+            resValue("string", "lemuroid_name", "KAIRO OS")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "lemuroid_name", "RetroDeck OS Debug")
+            resValue("string", "lemuroid_name", "KAIRO OS Debug")
         }
         // A test app for trying a change next to the installed Arcadune: the release build, sound and speed included
         // (a debug build compiles the native code unoptimised), installed as "Arcadune Debug".
@@ -161,7 +161,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "lemuroid_name", "Arcadune Debug")
+            resValue("string", "lemuroid_name", "KAIRO OS Debug")
             matchingFallbacks += listOf("release")
         }
     }

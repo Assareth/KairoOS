@@ -1,18 +1,18 @@
 /*
  * RetroDeckComponents.kt
  *
- * Original Y2K handheld console UI primitives:
- * tactile beveled panels, specular buttons, hardware focus rings,
- * custom RetroDeck geometric emblem, platform badges, and boot splash.
+ * Kairo OS UI primitives:
+ * - Transparent-by-default background container (optional deep ocean backdrop)
+ * - Subtle liquid-glass panels, pill buttons, badges, keycap glyphs, and section headers
+ * - Original Kairo line gamepad logo & wordmark
+ * - Deep ocean boot splash honoring RetroDeckPreferences.lightModeEnabled
  */
 
 package com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -31,11 +31,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -45,76 +43,61 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/** Refined 2006→2026 console atmosphere: luminous gradient + static dual silk wave (zero loop overhead). */
+/**
+ * Root container for Kairo OS screens.
+ * Transparent by default so a parent-supplied atmosphere backdrop shines through cleanly;
+ * pass [drawBackdrop] = true when used standalone without an external backdrop.
+ */
 @Composable
 fun RetroDeckBackground(
     modifier: Modifier = Modifier,
+    drawBackdrop: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = RetroDeckTheme.palette
-    Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(palette.bgTop, palette.bgBottom, palette.bgTop),
-                    ),
-                )
-                .drawBehind {
-                    val w = size.width
-                    val h = size.height
-                    // Primary translucent silk wave (PSP 2006 inspired, static)
-                    val wave1 =
-                        Path().apply {
-                            moveTo(0f, h * 0.60f)
-                            cubicTo(w * 0.25f, h * 0.44f, w * 0.50f, h * 0.75f, w, h * 0.50f)
-                            lineTo(w, h)
-                            lineTo(0f, h)
-                            close()
-                        }
-                    drawPath(path = wave1, color = palette.bgStripe)
+    val lightMode by RetroDeckPreferences.lightModeEnabled
 
-                    // Secondary soft pearl highlight wave
-                    val wave2 =
-                        Path().apply {
-                            moveTo(0f, h * 0.72f)
-                            cubicTo(w * 0.28f, h * 0.84f, w * 0.58f, h * 0.56f, w, h * 0.70f)
-                            lineTo(w, h)
-                            lineTo(0f, h)
-                            close()
-                        }
-                    drawPath(
-                        path = wave2,
-                        color = palette.bevelHighlight.copy(alpha = if (palette.id.isLight) 0.44f else 0.08f),
-                    )
-                },
-    ) {
+    val backgroundModifier =
+        when {
+            !drawBackdrop -> Modifier
+            lightMode || palette.id == RetroDeckThemeId.CLASSIC_POCKET_1989 ->
+                Modifier.background(palette.bgTop)
+            else ->
+                Modifier.background(
+                    Brush.verticalGradient(colors = listOf(palette.bgTop, palette.bgBottom)),
+                )
+        }
+
+    Box(modifier = modifier.fillMaxSize().then(backgroundModifier)) {
         content()
     }
 }
 
-/** Tactile 3D beveled console panel (top-left highlight, bottom-right shadow). */
+/** Translucent Kairo OS glass panel with thin edge highlight and selective focus glow. */
 @Composable
 fun RetroDeckBevelPanel(
     modifier: Modifier = Modifier,
@@ -123,44 +106,34 @@ fun RetroDeckBevelPanel(
     focused: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val lightMode by RetroDeckPreferences.lightModeEnabled
     val palette = RetroDeckTheme.palette
     val shape = RoundedCornerShape(cornerRadius)
-    val bgTop = if (elevated) palette.panelElevated else palette.panel
-    val bgBottom = if (elevated) palette.panel else palette.shellSurface
+
+    val extraTint =
+        if (elevated && !focused && !lightMode) {
+            Modifier.background(Color.White.copy(alpha = 0.04f), shape)
+        } else {
+            Modifier
+        }
 
     Column(
         modifier =
             modifier
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(bgTop, bgBottom)), shape)
-                .border(
-                    width = if (focused) RetroDeckTokens.FocusBorderWidth else RetroDeckTokens.BorderWidth,
-                    color = if (focused) palette.focusRing else palette.border,
-                    shape = shape,
-                )
-                .drawBehind {
-                    val stroke = 1.5.dp.toPx()
-                    val r = cornerRadius.toPx()
-                    // Inner top-left specular bevel
-                    drawLine(
-                        color = palette.bevelHighlight.copy(alpha = if (palette.id.isLight) 0.85f else 0.35f),
-                        start = Offset(r * 0.6f, stroke),
-                        end = Offset(size.width - r * 0.6f, stroke),
-                        strokeWidth = stroke,
-                    )
-                    // Inner bottom shadow bevel
-                    drawLine(
-                        color = palette.bevelShadow.copy(alpha = if (palette.id.isLight) 0.45f else 0.6f),
-                        start = Offset(r * 0.6f, size.height - stroke),
-                        end = Offset(size.width - r * 0.6f, size.height - stroke),
-                        strokeWidth = stroke,
-                    )
-                },
+                .kairoGlass(active = focused, radius = cornerRadius)
+                .then(extraTint)
+                .then(
+                    if (focused && lightMode) {
+                        Modifier.border(RetroDeckTokens.FocusBorderWidth, palette.focusRing, shape)
+                    } else {
+                        Modifier
+                    },
+                ),
         content = content,
     )
 }
 
-/** Tactile 3D beveled button with physical press offset, focus ring, and optional click SFX. */
+/** Tactile Kairo OS pill button: luminous cyan glass when primary, subtle dark glass otherwise. */
 @Composable
 fun RetroDeckBevelButton(
     label: String,
@@ -173,75 +146,94 @@ fun RetroDeckBevelButton(
     height: Dp = 40.dp,
 ) {
     val palette = RetroDeckTheme.palette
-    val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.collectIsPressedAsState()
-    val focused by interactions.collectIsFocusedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
-        label = "rdBtnScale",
-    )
-    val shape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
-    val topColor =
+    val accent = LocalKairoAccent.current
+    val lightMode by RetroDeckPreferences.lightModeEnabled
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val scaleState =
+        animateFloatAsState(
+            targetValue =
+                when {
+                    lightMode || !enabled -> 1f
+                    pressed -> 0.97f
+                    focused -> RetroDeckMotion.FocusScale
+                    else -> 1f
+                },
+            animationSpec = tween(RetroDeckMotion.FocusMs),
+            label = "kairoButtonScale",
+        )
+
+    val shape = RoundedCornerShape(KairoGlass.PillRadius)
+    val fgColor =
         when {
-            primary && pressed -> palette.accentDeep
-            primary -> palette.accent
-            pressed -> palette.accentSoft
-            else -> palette.panelElevated
-        }
-    val bottomColor =
-        when {
-            primary -> palette.accentDeep
-            pressed -> palette.panel
-            else -> palette.shellSurface
-        }
-    val fg =
-        when {
-            primary -> palette.onAccent
+            !enabled -> palette.textMuted
+            primary -> Color.White
+            focused -> Color.White
             else -> palette.textPrimary
         }
+
+    val surfaceModifier =
+        when {
+            !enabled ->
+                Modifier
+                    .clip(shape)
+                    .background(palette.shellSurface.copy(alpha = 0.45f), shape)
+                    .border(RetroDeckTokens.BorderWidth, palette.border.copy(alpha = 0.5f), shape)
+            primary && lightMode ->
+                Modifier
+                    .clip(shape)
+                    .background(if (pressed) palette.accentDeep else accent, shape)
+                    .border(
+                        width = if (focused) RetroDeckTokens.FocusBorderWidth else RetroDeckTokens.BorderWidth,
+                        color = if (focused) palette.focusRing else palette.accentDeep,
+                        shape = shape,
+                    )
+            primary ->
+                Modifier
+                    .kairoGlass(active = true, radius = KairoGlass.PillRadius)
+                    .then(
+                        if (focused) {
+                            Modifier.border(RetroDeckTokens.FocusBorderWidth, Color.White, shape)
+                        } else {
+                            Modifier
+                        },
+                    )
+            else ->
+                Modifier
+                    .kairoGlass(active = focused, radius = KairoGlass.PillRadius)
+                    .then(
+                        if (focused) {
+                            Modifier.border(RetroDeckTokens.FocusBorderWidth, palette.focusRing, shape)
+                        } else {
+                            Modifier
+                        },
+                    )
+        }
+
+    val alpha = if (!enabled) 0.62f else if (pressed && !lightMode) 0.92f else 1f
 
     Row(
         modifier =
             modifier
                 .height(height)
-                .alpha(if (enabled) 1f else 0.45f)
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    val s = scaleState.value
+                    scaleX = s
+                    scaleY = s
+                    this.alpha = alpha
                 }
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(topColor, bottomColor)), shape)
-                .border(
-                    width = if (focused) RetroDeckTokens.FocusBorderWidth else 1.25.dp,
-                    color =
-                        when {
-                            focused -> palette.focusRing
-                            primary -> palette.accentDeep
-                            else -> palette.border
-                        },
-                    shape = shape,
-                )
-                .drawBehind {
-                    if (!pressed) {
-                        drawLine(
-                            color = Color.White.copy(alpha = if (primary) 0.42f else 0.65f),
-                            start = Offset(6.dp.toPx(), 1.5.dp.toPx()),
-                            end = Offset(size.width - 6.dp.toPx(), 1.5.dp.toPx()),
-                            strokeWidth = 1.5.dp.toPx(),
-                        )
-                    }
-                }
+                .then(surfaceModifier)
                 .clickable(
-                    interactionSource = interactions,
-                    indication = null,
                     enabled = enabled,
-                    onClick = {
-                        RetroDeckSoundEffects.play(sfx)
-                        onClick()
-                    },
-                )
-                .padding(horizontal = 14.dp),
+                    interactionSource = interactionSource,
+                    indication = null,
+                ) {
+                    RetroDeckSoundEffects.play(sfx)
+                    onClick()
+                }
+                .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -249,114 +241,212 @@ fun RetroDeckBevelButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = fg,
+                tint = fgColor,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
         }
         Text(
             text = label,
-            color = fg,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            color = fgColor,
+            fontSize = 12.sp,
+            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
+            letterSpacing = 0.2.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            letterSpacing = 0.2.sp,
         )
     }
 }
 
-/** Original geometric RetroDeck dual-deck emblem drawn with Canvas (no third-party assets). */
+/**
+ * Original Kairo OS line gamepad emblem matching the Android launcher & splash vectors 1:1.
+ * Drawn in a normalized 108x108 coordinate space: rounded ergonomic controller silhouette,
+ * subtle cyan inner sheen, crisp + D-pad, and two diagonal action dots.
+ */
 @Composable
 fun RetroDeckLogo(
     size: Dp = 24.dp,
     modifier: Modifier = Modifier,
+    forceDarkSurface: Boolean = false,
 ) {
-    val palette = RetroDeckTheme.palette
+    val palette = if (forceDarkSurface) ClassicPocket1989Palette else RetroDeckTheme.palette
+    val accent = LocalKairoAccent.current
+    val lightMode by RetroDeckPreferences.lightModeEnabled
+    val ink = if (forceDarkSurface) Color.White else palette.textPrimary
+
     Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val pad = w * 0.08f
-        // Outer chamfered cartridge/deck silhouette
-        val deckPath =
-            Path().apply {
-                moveTo(pad + w * 0.14f, pad)
-                lineTo(w - pad, pad)
-                lineTo(w - pad, h - pad - w * 0.14f)
-                lineTo(w - pad - w * 0.14f, h - pad)
-                lineTo(pad, h - pad)
-                lineTo(pad, pad + w * 0.14f)
-                close()
+        val sx = this.size.width / 108f
+        val sy = this.size.height / 108f
+        val s = minOf(sx, sy)
+        val dx = (this.size.width - 108f * s) / 2f
+        val dy = (this.size.height - 108f * s) / 2f
+        val bodyStroke = 5.4f * s
+        val dpadStroke = 4.6f * s
+
+        scale(scaleX = s, scaleY = s, pivot = Offset.Zero) {
+            val ox = dx / s
+            val oy = dy / s
+
+            // Slightly enlarge around center (54,54) so small header icons feel full and crisp.
+            scale(scaleX = 1.62f, scaleY = 1.62f, pivot = Offset(54f + ox, 55.5f + oy)) {
+                val body =
+                    Path().apply {
+                        moveTo(42f + ox, 41f + oy)
+                        lineTo(66f + ox, 41f + oy)
+                        cubicTo(74f + ox, 41f + oy, 80f + ox, 47f + oy, 81f + ox, 56f + oy)
+                        cubicTo(82f + ox, 63f + oy, 79f + ox, 69f + oy, 74f + ox, 70f + oy)
+                        cubicTo(69f + ox, 71f + oy, 65f + ox, 67f + oy, 62f + ox, 62f + oy)
+                        cubicTo(60f + ox, 59.5f + oy, 48f + ox, 59.5f + oy, 46f + ox, 62f + oy)
+                        cubicTo(43f + ox, 67f + oy, 39f + ox, 71f + oy, 34f + ox, 70f + oy)
+                        cubicTo(29f + ox, 69f + oy, 26f + ox, 63f + oy, 27f + ox, 56f + oy)
+                        cubicTo(28f + ox, 47f + oy, 34f + ox, 41f + oy, 42f + ox, 41f + oy)
+                        close()
+                    }
+
+                if (!lightMode) {
+                    // Soft cyan inner glass glow inside the gamepad body.
+                    drawPath(
+                        path = body,
+                        brush =
+                            Brush.verticalGradient(
+                                colors = listOf(accent.copy(alpha = 0.34f), accent.copy(alpha = 0.08f)),
+                                startY = 41f + oy,
+                                endY = 70f + oy,
+                            ),
+                    )
+                    // Subtle outer halo stroke.
+                    drawPath(
+                        path = body,
+                        color = accent.copy(alpha = 0.32f),
+                        style = Stroke(width = (bodyStroke / s) * 1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
+
+                // Crisp primary white line silhouette.
+                drawPath(
+                    path = body,
+                    color = ink,
+                    style = Stroke(width = 3.1f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+
+                // Left + D-pad.
+                val padCx = 40.5f + ox
+                val padCy = 52.0f + oy
+                val arm = 3.8f
+                val dpadW = (dpadStroke / s) * 0.56f
+                drawLine(
+                    color = ink,
+                    start = Offset(padCx - arm, padCy),
+                    end = Offset(padCx + arm, padCy),
+                    strokeWidth = dpadW.coerceIn(2.2f, 3.0f),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = ink,
+                    start = Offset(padCx, padCy - arm),
+                    end = Offset(padCx, padCy + arm),
+                    strokeWidth = dpadW.coerceIn(2.2f, 3.0f),
+                    cap = StrokeCap.Round,
+                )
+
+                // Right action dots (2 clean minimal circles).
+                drawCircle(
+                    color = ink,
+                    radius = 2.0f,
+                    center = Offset(69.5f + ox, 50.0f + oy),
+                )
+                drawCircle(
+                    color = ink,
+                    radius = 2.0f,
+                    center = Offset(64.8f + ox, 54.4f + oy),
+                )
             }
-        drawPath(
-            path = deckPath,
-            brush = Brush.verticalGradient(listOf(palette.accent, palette.accentDeep)),
-        )
-        drawPath(
-            path = deckPath,
-            color = palette.bevelHighlight.copy(alpha = 0.7f),
-            style = Stroke(width = w * 0.055f),
-        )
-        // Upper mini-screen window
-        drawRoundRect(
-            color = palette.panelElevated,
-            topLeft = Offset(w * 0.23f, h * 0.22f),
-            size = Size(w * 0.54f, h * 0.28f),
-            cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
-        )
-        // Inner retro pixel bar inside screen
-        drawRect(
-            color = palette.accent,
-            topLeft = Offset(w * 0.30f, h * 0.32f),
-            size = Size(w * 0.40f, h * 0.08f),
-        )
-        // Lower D-pad dot & action pips
-        drawCircle(
-            color = palette.onAccent,
-            radius = w * 0.075f,
-            center = Offset(w * 0.33f, h * 0.70f),
-        )
-        drawCircle(
-            color = palette.onAccent.copy(alpha = 0.9f),
-            radius = w * 0.052f,
-            center = Offset(w * 0.62f, h * 0.66f),
-        )
-        drawCircle(
-            color = palette.onAccent.copy(alpha = 0.75f),
-            radius = w * 0.052f,
-            center = Offset(w * 0.72f, h * 0.73f),
-        )
+        }
     }
 }
 
-/** Small crisp platform badge (e.g. GBA, SNES, NDS, PSX). */
+/** Original Kairo OS header/splash lockup: line gamepad logo + KAIRO OS wordmark. */
+@Composable
+fun KairoWordmark(
+    modifier: Modifier = Modifier,
+    showSubtitle: Boolean = true,
+    compact: Boolean = false,
+    logoSize: Dp = 26.dp,
+) {
+    val palette = RetroDeckTheme.palette
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp),
+    ) {
+        RetroDeckLogo(size = logoSize)
+        Column(verticalArrangement = Arrangement.Center) {
+            Text(
+                text =
+                    buildAnnotatedString {
+                        withStyle(
+                            SpanStyle(
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary,
+                            ),
+                        ) {
+                            append("KAIRO")
+                        }
+                        withStyle(
+                            SpanStyle(
+                                fontWeight = FontWeight.Light,
+                                color = palette.textSecondary,
+                            ),
+                        ) {
+                            append(" OS")
+                        }
+                    },
+                fontSize = if (compact) 14.5.sp else 17.sp,
+                letterSpacing = if (compact) 1.6.sp else 2.2.sp,
+                maxLines = 1,
+            )
+            if (showSubtitle) {
+                Text(
+                    text = "GAMING HANDHELD",
+                    color = palette.textMuted,
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.9.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Translucent rounded Kairo glass platform tag. */
 @Composable
 fun RetroDeckPlatformBadge(
     text: String,
     modifier: Modifier = Modifier,
 ) {
     val palette = RetroDeckTheme.palette
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(KairoGlass.PillRadius)
     Box(
         modifier =
             modifier
+                .clip(shape)
                 .background(palette.badgeBg, shape)
-                .border(0.75.dp, palette.accent.copy(alpha = 0.45f), shape)
-                .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                .border(RetroDeckTokens.BorderWidth, palette.border, shape)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(
-            text = text.uppercase(),
+            text = text,
             color = palette.badgeText,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.ExtraBold,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 0.5.sp,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
             maxLines = 1,
         )
     }
 }
 
-/** Dynamic hardware button glyph pill for controller hint bar. */
+/** Translucent rounded controller keycap hint with clear focus ring when interactive. */
 @Composable
 fun RetroDeckButtonGlyph(
     button: String,
@@ -364,47 +454,81 @@ fun RetroDeckButtonGlyph(
     isAccent: Boolean = false,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    forceDarkSurface: Boolean = false,
+    badgeColor: Color? = null,
+    badgeTextColor: Color? = null,
+    focusable: Boolean = true,
 ) {
-    val palette = RetroDeckTheme.palette
+    val palette = if (forceDarkSurface) ClassicPocket1989Palette else RetroDeckTheme.palette
+    val accent = LocalKairoAccent.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     val isWide = button.length > 1
+    val keyShape = RoundedCornerShape(6.dp)
+    val rowShape = RoundedCornerShape(KairoGlass.PillRadius)
+
+    val keyBg =
+        badgeColor
+            ?: if (isAccent) lerp(palette.accentDeep, accent, 0.55f) else palette.panelElevated
+    val keyFg =
+        badgeTextColor
+            ?: if (isAccent) Color.White else palette.textPrimary
+    val keyBorder =
+        when {
+            focusable && focused -> palette.focusRing
+            badgeColor != null -> badgeColor
+            isAccent -> accent.copy(alpha = 0.85f)
+            else -> palette.border
+        }
+
     val rowModifier =
         if (onClick != null) {
-            modifier.clickable(onClick = onClick)
+            modifier
+                .clip(rowShape)
+                .then(
+                    if (focusable && focused) {
+                        Modifier.border(1.5.dp, palette.focusRing, rowShape)
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(
+                    if (focusable) {
+                        Modifier
+                    } else {
+                        Modifier.focusProperties { canFocus = false }
+                    },
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 5.dp, vertical = 2.dp)
         } else {
             modifier
         }
+
     Row(
-        modifier = rowModifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(
             modifier =
                 Modifier
-                    .then(
-                        if (isWide) {
-                            Modifier.height(18.dp).padding(horizontal = 0.dp)
-                        } else {
-                            Modifier.size(18.dp)
-                        },
-                    )
-                    .background(
-                        color = if (isAccent) palette.accent else palette.panelElevated,
-                        shape = if (isWide) RoundedCornerShape(5.dp) else CircleShape,
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = if (isAccent) palette.accentDeep else palette.border,
-                        shape = if (isWide) RoundedCornerShape(5.dp) else CircleShape,
-                    )
+                    .then(if (isWide) Modifier.height(18.dp) else Modifier.size(18.dp))
+                    .clip(keyShape)
+                    .background(keyBg, keyShape)
+                    .border(RetroDeckTokens.BorderWidth, keyBorder, keyShape)
                     .padding(horizontal = if (isWide) 5.dp else 0.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = button,
-                color = if (isAccent) palette.onAccent else palette.textPrimary,
+                color = keyFg,
                 fontSize = 9.5.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
             )
@@ -412,14 +536,15 @@ fun RetroDeckButtonGlyph(
         Text(
             text = label,
             color = palette.textSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.2.sp,
             maxLines = 1,
         )
     }
 }
 
-/** Section header with retro geometric accent bar. */
+/** Clean Kairo OS section header with glowing vertical cyan accent pill. */
 @Composable
 fun RetroDeckSectionHeader(
     title: String,
@@ -427,6 +552,7 @@ fun RetroDeckSectionHeader(
     modifier: Modifier = Modifier,
 ) {
     val palette = RetroDeckTheme.palette
+    val accent = LocalKairoAccent.current
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -435,65 +561,83 @@ fun RetroDeckSectionHeader(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f, fill = false),
         ) {
             Box(
                 modifier =
                     Modifier
-                        .width(4.dp)
-                        .height(14.dp)
-                        .background(
-                            Brush.verticalGradient(listOf(palette.accent, palette.accentDeep)),
-                            RoundedCornerShape(2.dp),
-                        ),
+                        .width(3.dp)
+                        .height(15.dp)
+                        .clip(RoundedCornerShape(KairoGlass.PillRadius))
+                        .background(accent),
             )
             Text(
                 text = title,
                 color = palette.textPrimary,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.4.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (!trailing.isNullOrBlank()) {
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = trailing,
                 color = palette.textMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-/** Brief, silky-smooth original RetroDeck OS boot splash (~1.1s), skippable on tap. */
+/** Kairo OS deep ocean boot splash displaying the line gamepad emblem and wordmark. */
 @Composable
 fun RetroDeckBootSplash(
     visible: Boolean,
     onFinished: () -> Unit,
 ) {
     val palette = RetroDeckTheme.palette
-    val scale = remember { Animatable(0.78f) }
+    val accent = LocalKairoAccent.current
+    val lightMode by RetroDeckPreferences.lightModeEnabled
     val alpha = remember { Animatable(0f) }
 
-    LaunchedEffect(visible) {
-        if (visible) {
-            RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.BOOT)
-            alpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
-            scale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 360f))
-            delay(560L)
+    LaunchedEffect(visible, lightMode) {
+        if (!visible) return@LaunchedEffect
+        if (lightMode) {
             onFinished()
+            return@LaunchedEffect
         }
+        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.BOOT)
+        alpha.animateTo(1f, tween(RetroDeckMotion.ArtMs))
+        delay(420L)
+        onFinished()
     }
+
+    if (lightMode) return
 
     AnimatedVisibility(
         visible = visible,
-        exit = fadeOut(tween(240)),
+        exit = fadeOut(tween(RetroDeckMotion.SectionMs)),
     ) {
+        val bgBrush =
+            if (palette.id == RetroDeckThemeId.CLASSIC_POCKET_1989) {
+                Brush.verticalGradient(colors = listOf(Color.Black, Color.Black))
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(palette.bgTop, KairoGlass.BackdropMid, palette.bgBottom),
+                )
+            }
+
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(palette.bgTop, palette.bgBottom)))
+                    .background(bgBrush)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -503,48 +647,64 @@ fun RetroDeckBootSplash(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier =
-                    Modifier.graphicsLayer {
-                        scaleX = scale.value
-                        scaleY = scale.value
-                        this.alpha = alpha.value
-                    },
+                modifier = Modifier.graphicsLayer { this.alpha = alpha.value },
             ) {
-                RetroDeckLogo(size = 76.dp)
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "RetroDeck",
-                        color = palette.textPrimary,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.2.sp,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier =
-                            Modifier
-                                .offset(y = (-1).dp)
-                                .background(palette.accent, RoundedCornerShape(4.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "OS",
-                            color = palette.onAccent,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = FontFamily.Monospace,
+                Box(contentAlignment = Alignment.Center) {
+                    Canvas(modifier = Modifier.size(132.dp)) {
+                        drawCircle(
+                            brush =
+                                Brush.radialGradient(
+                                    colors =
+                                        listOf(
+                                            accent.copy(alpha = 0.24f),
+                                            accent.copy(alpha = 0.05f),
+                                            Color.Transparent,
+                                        ),
+                                ),
                         )
                     }
+                    RetroDeckLogo(size = 72.dp)
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "PORTABLE SYSTEM  •  ${palette.id.year}",
+                    text =
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = palette.textPrimary)) {
+                                append("KAIRO")
+                            }
+                            withStyle(SpanStyle(fontWeight = FontWeight.Light, color = palette.textSecondary)) {
+                                append(" OS")
+                            }
+                        },
+                    fontSize = 28.sp,
+                    letterSpacing = 4.2.sp,
+                    maxLines = 1,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(
+                    modifier =
+                        Modifier
+                            .width(96.dp)
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors =
+                                        listOf(
+                                            Color.Transparent,
+                                            accent.copy(alpha = 0.85f),
+                                            Color.Transparent,
+                                        ),
+                                ),
+                            ),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "GAMING HANDHELD",
                     color = palette.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 2.sp,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 3.2.sp,
+                    maxLines = 1,
                 )
             }
         }

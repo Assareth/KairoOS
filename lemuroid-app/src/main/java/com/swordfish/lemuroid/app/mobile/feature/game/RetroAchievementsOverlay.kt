@@ -67,8 +67,8 @@ import com.swordfish.lemuroid.app.shared.achievements.LeaderboardTrackerUi
 import com.swordfish.lemuroid.app.shared.achievements.ProgressIndicatorUi
 import com.swordfish.lemuroid.app.shared.achievements.RetroAchievementsSessionHolder
 
-private val HudGlassFill = Color(0xED14121E)
-private val HudErrorTint = Color(0xFFFF6B6B)
+private val HudGlassFill = Color(0xED061522)
+private val HudErrorTint = Color(0xFFFF7A85)
 
 /**
  * Non-interactive in-game RetroAchievements HUD overlay.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kairo_app_name">Kairo OS</string>
+    <string name="kairo_brand_title">KAIRO OS</string>
+    <string name="kairo_brand_subtitle">GAMING HANDHELD</string>
+    <string name="kairo_dock_apps">App</string>
+    <string name="kairo_dock_controller">Controller</string>
+    <string name="kairo_dock_gallery">Gallery</string>
+    <string name="kairo_action_search">Cerca</string>
+</resources>

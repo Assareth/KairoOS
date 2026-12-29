@@ -1,16 +1,18 @@
 /*
  * RetroDeckSettingsScreen.kt
  *
- * Categorized RetroDeck OS console settings covering all 9 requested sections:
- * 1. Sistema (Android launcher prep, immersive mode, Android settings shortcut)
- * 2. Aspetto (Ice Blue 2004, Atomic Purple 1999, Classic Pocket 1989, boot animation, glyph style)
- * 3. Audio (UI SFX toggle, preview chime)
- * 4. Controller (Connected gamepads live status, mappings, skins, layout editor)
- * 5. Archiviazione (ROM folders/microSD, Saves & backups, Cover Manager, Rescan)
- * 6. Emulazione (Cores, BIOS, Display filter, Screen size, Rewind, Autosave)
- * 7. Prestazioni (Honest exposure of existing Arcadune HD mode / Advanced settings)
+ * Categorized Kairo OS settings covering all 9 sections:
+ * 1. Aspetto (3 themes, 'Grafica leggera', boot animation, contextual hints, glyph style)
+ * 2. Sistema e Launcher Android
+ * 3. Audio
+ * 4. Controller
+ * 5. Archiviazione
+ * 6. Emulazione
+ * 7. Prestazioni (real emulator controls only)
  * 8. RetroAchievements
- * 9. Informazioni sul dispositivo (Real device specs, display Hz, RAM, GPLv3 fork credits)
+ * 9. Informazioni sul dispositivo
+ *
+ * Layout: Kairo OS liquid-glass panels, hairline dividers, responsive 2-column landscape / 1-column portrait.
  */
 
 package com.swordfish.lemuroid.app.mobile.feature.retrodeck.settings
@@ -18,15 +20,20 @@ package com.swordfish.lemuroid.app.mobile.feature.retrodeck.settings
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.hardware.input.InputManager
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,10 +42,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -60,15 +66,20 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +90,8 @@ import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.system.connectedControllers
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.KairoGlass
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.LocalKairoAccent
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckBevelButton
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckBevelPanel
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckGlyphStyle
@@ -106,62 +119,109 @@ fun RetroDeckSettingsScreen(
     val context = LocalContext.current
     val state by settingsViewModel.uiState.collectAsState()
     val currentTheme by RetroDeckPreferences.currentTheme
+    val lightMode by RetroDeckPreferences.lightModeEnabled
     val sfxEnabled by RetroDeckPreferences.uiSfxEnabled
     val bootAnim by RetroDeckPreferences.bootAnimationEnabled
     val immersive by RetroDeckPreferences.immersiveLauncher
     val showHints by RetroDeckPreferences.showHintBar
     val glyphStyle by RetroDeckPreferences.glyphStyle
 
-    val controllers = remember { connectedControllers(context) }
-    val deviceInfo = remember { readDeviceSummary(context) }
+    val configuration = LocalConfiguration.current
+    var controllers by remember(context) { mutableStateOf(connectedControllers(context)) }
+    DisposableEffect(context) {
+        val inputManager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
+        val listener =
+            object : InputManager.InputDeviceListener {
+                override fun onInputDeviceAdded(deviceId: Int) = refresh()
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // 1. Aspetto (3 console themes)
-        RetroDeckBevelPanel(elevated = true) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                RetroDeckSectionHeader(title = "Aspetto", trailing = "${currentTheme.title} — ${currentTheme.year}")
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                override fun onInputDeviceRemoved(deviceId: Int) = refresh()
+
+                override fun onInputDeviceChanged(deviceId: Int) = refresh()
+
+                private fun refresh() {
+                    controllers = connectedControllers(context)
+                }
+            }
+        inputManager?.registerInputDeviceListener(listener, null)
+        onDispose {
+            runCatching { inputManager?.unregisterInputDeviceListener(listener) }
+        }
+    }
+    val deviceInfo = remember(context, configuration) { readDeviceSummary(context) }
+
+    val appearanceSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius, elevated = false) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(
+                        title = "Aspetto",
+                        trailing = "${currentTheme.title} · ${currentTheme.year}",
+                    )
+                }
+                HairlineDivider()
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
                 ) {
-                    RetroDeckThemeId.entries.forEach { themeId ->
-                        ThemeSwatchCard(
-                            themeId = themeId,
-                            selected = themeId == currentTheme,
-                            onClick = {
-                                RetroDeckPreferences.setTheme(context, themeId)
-                                RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.CONFIRM)
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
+                    val stackSwatches = maxWidth < 320.dp
+                    if (stackSwatches) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RetroDeckThemeId.entries.forEach { themeId ->
+                                ThemeSwatchCard(
+                                    themeId = themeId,
+                                    selected = themeId == currentTheme,
+                                    onClick = {
+                                        RetroDeckPreferences.setTheme(context, themeId)
+                                        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.CONFIRM)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            RetroDeckThemeId.entries.forEach { themeId ->
+                                ThemeSwatchCard(
+                                    themeId = themeId,
+                                    selected = themeId == currentTheme,
+                                    onClick = {
+                                        RetroDeckPreferences.setTheme(context, themeId)
+                                        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.CONFIRM)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
                     }
                 }
+                HairlineDivider()
                 SettingsSwitchRow(
-                    title = "Animazione di avvio RetroDeck",
-                    subtitle = "Mostra il logo animato all'apertura dell'app",
+                    title = "Grafica leggera",
+                    subtitle = "Salta animazioni e sfondo della libreria (non cambia il tema chiaro)",
+                    checked = lightMode,
+                    onCheckedChange = { RetroDeckPreferences.setLightModeEnabled(context, it) },
+                )
+                HairlineDivider()
+                SettingsSwitchRow(
+                    title = "Animazione di avvio Kairo OS",
+                    subtitle = "Mostra il logo all'apertura dell'app (disattivata con Grafica leggera)",
                     checked = bootAnim,
                     onCheckedChange = { RetroDeckPreferences.setBootAnimationEnabled(context, it) },
                 )
+                HairlineDivider()
                 SettingsSwitchRow(
-                    title = "Barra indicazioni pulsanti",
-                    subtitle = "Mostra i suggerimenti dinamici A/B/X/Y in basso",
+                    title = "Indicazioni pulsanti contestuali",
+                    subtitle = "Mostra i suggerimenti dinamici dei tasti quando usi un controller",
                     checked = showHints,
                     onCheckedChange = { RetroDeckPreferences.setShowHintBar(context, it) },
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.SportsEsports,
                     title = "Stile simboli controller",
-                    subtitle = glyphStyle.label,
+                    subtitle = "${glyphStyle.label} · usato per le indicazioni contestuali",
                     onClick = {
                         val values = RetroDeckGlyphStyle.entries
                         val next = values[(values.indexOf(glyphStyle) + 1) % values.size]
@@ -170,14 +230,15 @@ fun RetroDeckSettingsScreen(
                 )
             }
         }
+    }
 
-        // 2. Sistema & Android Launcher
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckSectionHeader(title = "Sistema e Launcher Android")
+    val systemSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(title = "Sistema e Launcher Android")
+                }
+                HairlineDivider()
                 SettingsSwitchRow(
                     title = "Modalità immersiva",
                     subtitle = "Nasconde le barre di sistema durante la navigazione console",
@@ -187,10 +248,11 @@ fun RetroDeckSettingsScreen(
                         onApplyImmersiveMode(it)
                     },
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Settings,
                     title = "Imposta come Home / Launcher",
-                    subtitle = "Apri le impostazioni Android per scegliere o ripristinare il launcher predefinito (non viene attivato automaticamente)",
+                    subtitle = "Apri le impostazioni Android per scegliere o ripristinare il launcher predefinito",
                     onClick = {
                         runCatching {
                             context.startActivity(
@@ -205,6 +267,7 @@ fun RetroDeckSettingsScreen(
                         }
                     },
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Tune,
                     title = "Impostazioni Android",
@@ -219,54 +282,63 @@ fun RetroDeckSettingsScreen(
                 )
             }
         }
+    }
 
-        // 3. Audio
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckSectionHeader(title = "Audio")
+    val audioSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(title = "Audio")
+                }
+                HairlineDivider()
                 SettingsSwitchRow(
                     title = "Effetti sonori interfaccia",
                     subtitle = "Suoni originali stile console per navigazione e conferma",
                     checked = sfxEnabled,
                     onCheckedChange = { RetroDeckPreferences.setUiSfxEnabled(context, it) },
                 )
-                RetroDeckBevelButton(
-                    label = "Prova suono di avvio",
-                    icon = Icons.Filled.VolumeUp,
-                    enabled = sfxEnabled,
-                    onClick = { RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.BOOT) },
-                    height = 34.dp,
-                )
+                HairlineDivider()
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckBevelButton(
+                        label = "Prova suono di avvio",
+                        icon = Icons.Filled.VolumeUp,
+                        enabled = sfxEnabled,
+                        onClick = { RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.BOOT) },
+                        height = 34.dp,
+                    )
+                }
             }
         }
+    }
 
-        // 4. Controller
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckSectionHeader(
-                    title = "Controller",
-                    trailing = if (controllers.isEmpty()) "Nessuno connesso" else "${controllers.size} attivi",
-                )
+    val controllerSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(
+                        title = "Controller",
+                        trailing = if (controllers.isEmpty()) "0 ATTIVI" else "${controllers.size} ATTIVI",
+                    )
+                }
                 if (controllers.isNotEmpty()) {
+                    HairlineDivider()
                     Text(
                         text = "Rilevato: ${controllers.joinToString { it.name }}",
                         color = palette.success,
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.SportsEsports,
                     title = "Mappatura controller per console",
                     subtitle = "GameSir G8/X2, Razer Kishi, Backbone, BSP D8 e HID generici",
                     onClick = { navController.navigateToRoute(MainRoute.SETTINGS_INPUT_DEVICES) },
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Palette,
                     title = "Skin e layout comandi touch",
@@ -275,103 +347,118 @@ fun RetroDeckSettingsScreen(
                 )
             }
         }
+    }
 
-        // 5. Archiviazione
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckSectionHeader(title = "Archiviazione")
+    val storageSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(title = "Archiviazione")
+                }
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.FolderOpen,
                     title = "Cartelle ROM e microSD",
                     subtitle = state.currentDirectoryName.ifBlank { "Nessuna cartella selezionata" },
                     onClick = onOpenImport,
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Save,
                     title = "Salvataggi e backup",
                     subtitle = state.savesSummary,
                     onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SAVES) },
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Image,
                     title = "Gestore copertine",
                     subtitle = "Scarica e aggiorna le copertine mancanti",
                     onClick = { navController.navigateToRoute(MainRoute.COVER_MANAGER) },
                 )
-                RetroDeckBevelButton(
-                    label = "Riscansiona libreria ora",
-                    onClick = { LibraryIndexScheduler.scheduleLibrarySync(context) },
-                    height = 34.dp,
-                )
+                HairlineDivider()
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckBevelButton(
+                        label = "Riscansiona libreria ora",
+                        primary = true,
+                        onClick = { LibraryIndexScheduler.scheduleLibrarySync(context) },
+                        height = 34.dp,
+                    )
+                }
             }
         }
+    }
 
-        // 6. Emulazione
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckSectionHeader(title = "Emulazione")
+    val emulationSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(title = "Emulazione")
+                }
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.DeveloperBoard,
                     title = "Core Libretro",
                     subtitle = "Scegli e scarica i core alternativi per ogni sistema",
                     onClick = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Memory,
                     title = "File BIOS",
                     subtitle = "Verifica i BIOS trovati per PSX, Saturn, Dreamcast, ecc.",
                     onClick = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Tune,
-                    title = "Tutte le impostazioni emulatore Arcadune",
+                    title = "Tutte le impostazioni emulatore",
                     subtitle = "Autosave, Rewind, Display Filter, Screen Size, Conferma uscita",
                     onClick = { navController.navigateToRoute(MainRoute.SETTINGS) },
                 )
             }
         }
+    }
 
-        // 7. Prestazioni (honest — only real existing Arcadune controls)
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckSectionHeader(title = "Prestazioni", trailing = "Solo controlli reali")
+    val performanceSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(title = "Prestazioni", trailing = "CONTROLLI REALI")
+                }
+                HairlineDivider()
                 Text(
-                    text = "Nessuna ottimizzazione simulata: questa sezione espone le reali opzioni avanzate già implementate in Arcadune (HD Mode, filtri, cache e impostazioni avanzate). Le ottimizzazioni native sono pianificate per fasi successive.",
+                    text = "Nessuna ottimizzazione simulata: espone le reali opzioni avanzate del core (HD Mode, filtri, cache e debug).",
                     color = palette.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Speed,
-                    title = "Impostazioni avanzate Arcadune",
+                    title = "Impostazioni avanzate",
                     subtitle = "Cache, filtri, comportamento low-latency e debug",
                     onClick = { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) },
                 )
             }
         }
+    }
 
-        // 8. RetroAchievements
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RetroDeckSectionHeader(title = "RetroAchievements")
+    val achievementsSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(title = "RetroAchievements")
+                }
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.EmojiEvents,
                     title = "Sala dei Trofei",
                     subtitle = state.achievementsState.account?.displayName ?: "Non connesso",
                     onClick = onOpenTrophies,
                 )
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Settings,
                     title = "Configurazione notifiche e audio trofei",
@@ -380,21 +467,27 @@ fun RetroDeckSettingsScreen(
                 )
             }
         }
+    }
 
-        // 9. Informazioni sul dispositivo
-        RetroDeckBevelPanel {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                RetroDeckSectionHeader(title = "Informazioni sul dispositivo")
-                DeviceRow("Sistema", "RetroDeck OS (fork Arcadune ${BuildConfig.VERSION_NAME})")
+    val deviceInfoSection: @Composable () -> Unit = {
+        RetroDeckBevelPanel(cornerRadius = KairoGlass.Radius) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    RetroDeckSectionHeader(title = "Informazioni sul dispositivo")
+                }
+                HairlineDivider()
+                DeviceRow("Sistema", "Kairo OS (${BuildConfig.VERSION_NAME})")
+                HairlineDivider()
                 DeviceRow("Modello", deviceInfo.model)
+                HairlineDivider()
                 DeviceRow("Android", deviceInfo.androidVersion)
+                HairlineDivider()
                 DeviceRow("Architettura", deviceInfo.abi)
+                HairlineDivider()
                 DeviceRow("Schermo", deviceInfo.display)
+                HairlineDivider()
                 DeviceRow("Memoria RAM", deviceInfo.ram)
-                Spacer(modifier = Modifier.height(4.dp))
+                HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Info,
                     title = "Licenze, crediti e core open source",
@@ -404,6 +497,89 @@ fun RetroDeckSettingsScreen(
             }
         }
     }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val twoColumns = maxWidth >= 600.dp
+
+        if (twoColumns) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "row_top", contentType = "settings_pair") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) { appearanceSection() }
+                        Box(modifier = Modifier.weight(1f)) { controllerSection() }
+                    }
+                }
+                item(key = "row_sys_storage", contentType = "settings_pair") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) { systemSection() }
+                        Box(modifier = Modifier.weight(1f)) { storageSection() }
+                    }
+                }
+                item(key = "row_audio_emu", contentType = "settings_pair") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) { audioSection() }
+                        Box(modifier = Modifier.weight(1f)) { emulationSection() }
+                    }
+                }
+                item(key = "row_perf_ra", contentType = "settings_pair") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) { performanceSection() }
+                        Box(modifier = Modifier.weight(1f)) { achievementsSection() }
+                    }
+                }
+                item(key = "row_device", contentType = "settings_single") {
+                    deviceInfoSection()
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "appearance", contentType = "settings_section") { appearanceSection() }
+                item(key = "system", contentType = "settings_section") { systemSection() }
+                item(key = "audio", contentType = "settings_section") { audioSection() }
+                item(key = "controller", contentType = "settings_section") { controllerSection() }
+                item(key = "storage", contentType = "settings_section") { storageSection() }
+                item(key = "emulation", contentType = "settings_section") { emulationSection() }
+                item(key = "performance", contentType = "settings_section") { performanceSection() }
+                item(key = "achievements", contentType = "settings_section") { achievementsSection() }
+                item(key = "device", contentType = "settings_section") { deviceInfoSection() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HairlineDivider() {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(RetroDeckTokens.BorderWidth)
+                .background(KairoGlass.Divider),
+    )
 }
 
 @Composable
@@ -415,59 +591,104 @@ private fun ThemeSwatchCard(
 ) {
     val preview = remember(themeId) { paletteFor(themeId) }
     val activePalette = RetroDeckTheme.palette
-    val shape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
+    val accent = LocalKairoAccent.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(RetroDeckTokens.RadiusMedium)
+    val borderColor =
+        when {
+            focused -> activePalette.focusRing
+            selected -> accent
+            else -> preview.border
+        }
+    val borderWidth = if (focused || selected) RetroDeckTokens.FocusBorderWidth else RetroDeckTokens.BorderWidth
+    val themeKindLabel =
+        when {
+            themeId == RetroDeckThemeId.CLASSIC_POCKET_1989 -> "AMOLED"
+            themeId.isLight -> "CHIARO"
+            else -> "VETRO"
+        }
+
     Column(
         modifier =
             modifier
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(preview.bgTop, preview.bgBottom)), shape)
-                .border(
-                    width = if (selected) 2.5.dp else 1.dp,
-                    color = if (selected) activePalette.focusRing else preview.border,
-                    shape = shape,
-                )
-                .clickable(onClick = onClick)
-                .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+                .background(preview.bgTop)
+                .border(width = borderWidth, color = borderColor, shape = shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                ),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        // Flat accent index bar along top edge of swatch (no gradient)
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(preview.accent),
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(16.dp)
-                        .background(preview.accent, CircleShape)
-                        .border(1.dp, preview.bevelHighlight, CircleShape),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = preview.onAccent,
-                        modifier = Modifier.size(10.dp),
-                    )
+                Box(
+                    modifier =
+                        Modifier
+                            .size(15.dp)
+                            .background(
+                                color = if (selected) preview.accent else preview.panelElevated,
+                                shape = RoundedCornerShape(RetroDeckTokens.RadiusSmall),
+                            )
+                            .border(
+                                width = RetroDeckTokens.BorderWidth,
+                                color = if (selected) preview.accentDeep else preview.border,
+                                shape = RoundedCornerShape(RetroDeckTokens.RadiusSmall),
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = preview.onAccent,
+                            modifier = Modifier.size(10.dp),
+                        )
+                    }
                 }
+                Text(
+                    text = themeKindLabel,
+                    color = preview.textMuted,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1,
+                )
             }
             Text(
-                text = themeId.year,
-                color = preview.textMuted,
-                fontSize = 9.5.sp,
+                text = themeId.title,
+                color = preview.textPrimary,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = themeId.year,
+                color = preview.textSecondary,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace,
+                maxLines = 1,
             )
         }
-        Text(
-            text = themeId.title,
-            color = preview.textPrimary,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -479,37 +700,64 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val palette = RetroDeckTheme.palette
+    val accent = LocalKairoAccent.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val focusShape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
+
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(RetroDeckTokens.RadiusSmall))
-                .background(palette.shellSurface)
-                .border(1.dp, palette.border, RoundedCornerShape(RetroDeckTokens.RadiusSmall))
-                .clickable {
-                    RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.TICK)
-                    onCheckedChange(!checked)
-                }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .background(if (focused) accent.copy(alpha = 0.14f) else Color.Transparent)
+                .then(
+                    if (focused) {
+                        Modifier.border(RetroDeckTokens.FocusBorderWidth, palette.focusRing, focusShape)
+                    } else {
+                        Modifier
+                    },
+                )
+                .toggleable(
+                    value = checked,
+                    role = Role.Switch,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onValueChange = {
+                        RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.TICK)
+                        onCheckedChange(it)
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(text = title, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-            Text(text = subtitle, color = palette.textSecondary, fontSize = 11.sp, lineHeight = 14.sp)
+            Text(
+                text = title,
+                color = palette.textPrimary,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.1.sp,
+            )
+            Spacer(modifier = Modifier.height(1.dp))
+            Text(
+                text = subtitle,
+                color = palette.textSecondary,
+                fontSize = 10.5.sp,
+                lineHeight = 14.sp,
+            )
         }
         Switch(
             checked = checked,
-            onCheckedChange = {
-                RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.TICK)
-                onCheckedChange(it)
-            },
+            onCheckedChange = null,
             colors =
                 SwitchDefaults.colors(
-                    checkedThumbColor = palette.onAccent,
-                    checkedTrackColor = palette.accent,
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = accent.copy(alpha = 0.85f),
+                    checkedBorderColor = accent,
                     uncheckedThumbColor = palette.textSecondary,
-                    uncheckedTrackColor = palette.panelElevated,
+                    uncheckedTrackColor = KairoGlass.Surface,
+                    uncheckedBorderColor = KairoGlass.Edge,
                 ),
         )
     }
@@ -523,37 +771,54 @@ private fun SettingsLinkRow(
     onClick: () -> Unit,
 ) {
     val palette = RetroDeckTheme.palette
+    val accent = LocalKairoAccent.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val focusShape = RoundedCornerShape(RetroDeckTokens.RadiusSmall)
+
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(RetroDeckTokens.RadiusSmall))
-                .background(palette.shellSurface)
-                .border(1.dp, palette.border, RoundedCornerShape(RetroDeckTokens.RadiusSmall))
-                .clickable {
+                .background(if (focused) accent.copy(alpha = 0.14f) else Color.Transparent)
+                .then(
+                    if (focused) {
+                        Modifier.border(RetroDeckTokens.FocusBorderWidth, palette.focusRing, focusShape)
+                    } else {
+                        Modifier
+                    },
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                ) {
                     RetroDeckSoundEffects.play(RetroDeckSoundEffects.Sfx.CONFIRM)
                     onClick()
                 }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(32.dp)
-                    .background(palette.accentSoft, RoundedCornerShape(8.dp))
-                    .border(1.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = palette.accentDeep, modifier = Modifier.size(17.dp))
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (focused) palette.focusRing else accent,
+            modifier = Modifier.size(18.dp),
+        )
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = title,
+                color = palette.textPrimary,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.1.sp,
+            )
             Text(
                 text = subtitle,
                 color = palette.textSecondary,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 14.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -561,7 +826,7 @@ private fun SettingsLinkRow(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = palette.textMuted,
+            tint = if (focused) palette.focusRing else palette.textMuted,
             modifier = Modifier.size(18.dp),
         )
     }
@@ -574,16 +839,26 @@ private fun DeviceRow(
 ) {
     val palette = RetroDeckTheme.palette
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = label, color = palette.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = label.uppercase(),
+            color = palette.textMuted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+        )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = value,
             color = palette.textPrimary,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

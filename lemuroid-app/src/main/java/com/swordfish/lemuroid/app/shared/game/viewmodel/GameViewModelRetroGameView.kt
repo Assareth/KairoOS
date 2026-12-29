@@ -141,13 +141,7 @@ class GameViewModelRetroGameView(
         val enableImmersiveMode = settingsManager.blurFill()
         blurFillEnabled = enableImmersiveMode
 
-        val hasMicrophonePermission =
-            ContextCompat.checkSelfPermission(
-                applicationContext,
-                android.Manifest.permission.RECORD_AUDIO,
-            ) == PackageManager.PERMISSION_GRANTED
-
-        val enableMicrophone = systemCoreConfig.supportsMicrophone && hasMicrophonePermission
+        val enableMicrophone = false
 
         val loadingStatesFlow =
             gameLoader.load(

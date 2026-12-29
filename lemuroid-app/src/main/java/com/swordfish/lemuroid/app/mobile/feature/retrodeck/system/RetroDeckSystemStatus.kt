@@ -20,6 +20,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
 import android.view.InputDevice
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Immutable
 data class RetroDeckSystemStatus(
@@ -62,12 +65,16 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
     }
 
     DisposableEffect(context) {
+        val mainHandler = Handler(Looper.getMainLooper())
+        val disposed = AtomicBoolean(false)
+
         val timeAndBatteryReceiver =
             object : BroadcastReceiver() {
                 override fun onReceive(
                     ctx: Context?,
                     intent: Intent?,
                 ) {
+                    if (disposed.get()) return
                     when (intent?.action) {
                         Intent.ACTION_TIME_TICK,
                         Intent.ACTION_TIME_CHANGED,
@@ -91,25 +98,29 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
 
         val connectivityManager =
             context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val postWifiUpdate: (Boolean?) -> Unit = { explicitWifi ->
+            mainHandler.post {
+                if (!disposed.get()) {
+                    val connected = explicitWifi ?: isWifiConnected(context)
+                    status = status.copy(wifiConnected = connected)
+                }
+            }
+        }
         val networkCallback =
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    status = status.copy(wifiConnected = isWifiConnected(context))
+                    postWifiUpdate(null)
                 }
 
                 override fun onLost(network: Network) {
-                    status = status.copy(wifiConnected = isWifiConnected(context))
+                    postWifiUpdate(null)
                 }
 
                 override fun onCapabilitiesChanged(
                     network: Network,
                     networkCapabilities: NetworkCapabilities,
                 ) {
-                    status =
-                        status.copy(
-                            wifiConnected =
-                                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
-                        )
+                    postWifiUpdate(networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))
                 }
             }
         val networkRequest =
@@ -128,6 +139,7 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
                 override fun onInputDeviceChanged(deviceId: Int) = refreshControllers()
 
                 private fun refreshControllers() {
+                    if (disposed.get()) return
                     val pads = connectedControllers(context)
                     val first = pads.firstOrNull()?.name
                     status =
@@ -138,12 +150,14 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
                         )
                 }
             }
-        inputManager?.registerInputDeviceListener(deviceListener, null)
+        inputManager?.registerInputDeviceListener(deviceListener, mainHandler)
 
         onDispose {
+            disposed.set(true)
             runCatching { context.unregisterReceiver(timeAndBatteryReceiver) }
             runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
             runCatching { inputManager?.unregisterInputDeviceListener(deviceListener) }
+            mainHandler.removeCallbacksAndMessages(null)
         }
     }
 

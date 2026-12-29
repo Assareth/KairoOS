@@ -81,6 +81,18 @@ interface GameDao {
     )
     fun selectBySystems(systemIds: List<String>): PagingSource<Int, Game>
 
+    @Query(
+        "SELECT * FROM games WHERE systemId IN (:systemIds) " +
+            "ORDER BY COALESCE(customName, title) COLLATE NOCASE ASC LIMIT :limit",
+    )
+    fun selectFirstBySystems(
+        systemIds: List<String>,
+        limit: Int,
+    ): Flow<List<Game>>
+
+    @Query("SELECT COUNT(*) FROM games WHERE systemId IN (:systemIds)")
+    fun countBySystems(systemIds: List<String>): Flow<Int>
+
     @Query("SELECT DISTINCT systemId FROM games ORDER BY systemId ASC")
     suspend fun selectSystems(): List<String>
 
