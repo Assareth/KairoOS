@@ -720,7 +720,13 @@ class GLRetroView(
             config: EGLConfig,
         ) = catchExceptions {
             applyGLThreadPriority()
-            initializeCore()
+            if (isGameLoaded) {
+                // EGL context was lost and recreated while the game remained loaded: rebuild GL state
+                // and trigger core hw_context_reset() instead of leaving a permanently black screen.
+                LibretroDroid.onSurfaceCreated()
+            } else {
+                initializeCore()
+            }
             surfaceCreatedState.value = true
             retroGLEventsSubject.tryEmit(GLRetroEvents.SurfaceCreated)
         }

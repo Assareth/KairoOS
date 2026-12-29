@@ -21,6 +21,7 @@
 #include <array>
 #include <vector>
 #include <memory>
+#include <EGL/egl.h>
 #include <GLES2/gl2.h>
 
 #include "renderers/es3/es3utils.h"
@@ -60,8 +61,11 @@ public:
         blurMaskSize(config.blurMaskSize),
         blurBrightness(config.blurBrightness),
         blurSkipUpdate(config.blurSkipUpdate > 0 ? config.blurSkipUpdate : 1),
-        blendFactor(config.blendFactor)
+        blendFactor(config.blendFactor),
+        ownerContext_(eglGetCurrentContext())
     {}
+
+    ~ImmersiveMode();
 
     void renderBackground(
         unsigned screenWidth,
@@ -193,6 +197,7 @@ private:
     GLint blendFactorHandle = -1;
     int blendFramebufferWriteIndex = 0;
     int blendFramebufferCurrent = 0;
+    EGLContext ownerContext_ = EGL_NO_CONTEXT;
 };
 
 } // libretrodroid

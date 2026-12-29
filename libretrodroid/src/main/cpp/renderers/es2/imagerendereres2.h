@@ -18,6 +18,7 @@
 #ifndef LIBRETRODROID_IMAGERENDERERES2_H
 #define LIBRETRODROID_IMAGERENDERERES2_H
 
+#include <EGL/egl.h>
 #include "GLES2/gl2.h"
 
 #include "../renderer.h"
@@ -32,6 +33,7 @@ namespace libretrodroid {
 class ImageRendererES2: public Renderer {
 public:
     explicit ImageRendererES2();
+    ~ImageRendererES2() override;
     uintptr_t getTexture() override;
     uintptr_t getFramebuffer() override;
     void onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) override;
@@ -57,6 +59,7 @@ private:
     bool linear = false;
 
     unsigned int currentTexture = 0;
+    EGLContext ownerContext_ = EGL_NO_CONTEXT;
     std::vector<uint8_t> conversionScratch_;
 };
 

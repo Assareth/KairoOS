@@ -18,10 +18,12 @@
 #ifndef LIBRETRODROID_VIDEO_H
 #define LIBRETRODROID_VIDEO_H
 
+#include <EGL/egl.h>
 #include <GLES2/gl2.h>
-#include <optional>
 #include <array>
 #include <atomic>
+#include <memory>
+#include <optional>
 
 #include "renderers/renderer.h"
 #include "shadermanager.h"
@@ -65,6 +67,7 @@ public:
         ImmersiveMode::Config immersiveModeConfig,
         unsigned int viewportAlignment
     );
+    ~Video();
 
     VideoLayout& getLayout() { return videoLayout; }
 
@@ -95,6 +98,7 @@ public:
 
 private:
     void updateProgram();
+    void deleteShaderPrograms();
 
     float getScreenDensity();
     float getTextureWidth();
@@ -118,7 +122,9 @@ private:
     ImmersiveMode immersiveMode;
     VideoLayout videoLayout;
 
-    Renderer* renderer;
+    int openglESVersion = 2;
+    EGLContext ownerContext_ = EGL_NO_CONTEXT;
+    std::unique_ptr<Renderer> renderer;
 };
 
 }

@@ -72,6 +72,7 @@ GLuint createProgram(const char* pVertexSource, const char* pFragmentSource) {
 
     GLuint pixelShader = loadShader(GL_FRAGMENT_SHADER, pFragmentSource);
     if (!pixelShader) {
+        glDeleteShader(vertexShader);
         return 0;
     }
 
@@ -95,9 +96,31 @@ GLuint createProgram(const char* pVertexSource, const char* pFragmentSource) {
             }
             glDeleteProgram(program);
             program = 0;
+        } else {
+            glDetachShader(program, vertexShader);
+            glDetachShader(program, pixelShader);
         }
     }
+    glDeleteShader(vertexShader);
+    glDeleteShader(pixelShader);
     return program;
+}
+
+void Video::deleteShaderPrograms() {
+    const EGLContext current = eglGetCurrentContext();
+    if (current != EGL_NO_CONTEXT && current == ownerContext_) {
+        for (const auto& entry : shadersChain) {
+            if (entry.gProgram != 0) {
+                glDeleteProgram(entry.gProgram);
+            }
+        }
+    }
+    shadersChain.clear();
+}
+
+Video::~Video() {
+    deleteShaderPrograms();
+    renderer.reset();
 }
 
 void Video::updateProgram() {
@@ -109,7 +132,7 @@ void Video::updateProgram() {
 
     auto shaders = ShaderManager::getShader(requestedShaderConfig);
 
-    shadersChain = {};
+    deleteShaderPrograms();
 
     std::for_each(shaders.passes.begin(), shaders.passes.end(), [&](const auto& item){
         auto shader = ShaderChainEntry { };
@@ -142,22 +165,30 @@ void Video::updateProgram() {
 // buffer still bound, scissor or blending on, a sampler object on a texture unit. Our passes draw from client-side
 // arrays and expect plain defaults, so with SwanStation's state left over nothing reached the screen (black picture,
 // sound playing). RetroArch resets the same things after every core frame.
-static void resetStateLeftByCore() {
-    glBindVertexArray(0);
+static void resetStateLeftByCore(int openglESVersion) {
+    if (openglESVersion >= 3) {
+        glBindVertexArray(0);
+    }
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    if (openglESVersion >= 3) {
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    }
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glDisable(GL_STENCIL_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_POLYGON_OFFSET_FILL);
-    glDisable(GL_RASTERIZER_DISCARD);
+    if (openglESVersion >= 3) {
+        glDisable(GL_RASTERIZER_DISCARD);
+    }
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDepthMask(GL_TRUE);
-    for (GLuint unit = 0; unit < 2; unit++) {
-        glBindSampler(unit, 0);
+    if (openglESVersion >= 3) {
+        for (GLuint unit = 0; unit < 2; unit++) {
+            glBindSampler(unit, 0);
+        }
     }
     glActiveTexture(GL_TEXTURE0);
 }
@@ -166,7 +197,7 @@ void Video::renderFrame(bool force) {
     if (!force && skipDuplicateFrames && !isDirty) return;
     isDirty = false;
 
-    resetStateLeftByCore();
+    resetStateLeftByCore(openglESVersion);
     glDisable(GL_DEPTH_TEST);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -339,7 +370,9 @@ Video::Video(
     skipDuplicateFrames(skipDuplicateFrames),
     immersiveModeEnabled(immersiveModeEnabled),
     immersiveMode(immersiveModeConfig),
-    videoLayout(bottomLeftOrigin, rotation, viewportRect, viewportAlignment) {
+    videoLayout(bottomLeftOrigin, rotation, viewportRect, viewportAlignment),
+    openglESVersion(renderingOptions.openglESVersion),
+    ownerContext_(eglGetCurrentContext()) {
 
     printGLString("Version", GL_VERSION);
     printGLString("Vendor", GL_VENDOR);
@@ -364,7 +397,7 @@ void Video::initializeRenderer(RenderingOptions renderingOptions) {
     auto shaders = ShaderManager::getShader(requestedShaderConfig);
 
     if (renderingOptions.hardwareAccelerated) {
-        renderer = new FramebufferRenderer(
+        renderer = std::make_unique<FramebufferRenderer>(
             renderingOptions.width,
             renderingOptions.height,
             renderingOptions.useDepth,
@@ -373,9 +406,9 @@ void Video::initializeRenderer(RenderingOptions renderingOptions) {
         );
     } else {
         if (renderingOptions.openglESVersion >= 3) {
-            renderer = new ImageRendererES3();
+            renderer = std::make_unique<ImageRendererES3>();
         } else {
-            renderer = new ImageRendererES2();
+            renderer = std::make_unique<ImageRendererES2>();
         }
     }
 

@@ -35,8 +35,23 @@ FramebufferRenderer::FramebufferRenderer(
     this->width = width;
     this->height = height;
     this->shaders = std::move(shaders);
+    this->ownerContext_ = eglGetCurrentContext();
 
     initializeBuffers();
+}
+
+FramebufferRenderer::~FramebufferRenderer() {
+    const EGLContext current = eglGetCurrentContext();
+    if (current == EGL_NO_CONTEXT || current != ownerContext_) {
+        return;
+    }
+    if (framebuffers) {
+        for (auto& pass : *framebuffers) {
+            ES3Utils::deleteFramebuffer(std::move(pass));
+        }
+        framebuffers->clear();
+    }
+    ES3Utils::deleteFramebuffer(std::move(framebuffer));
 }
 
 void FramebufferRenderer::onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) {
@@ -76,6 +91,11 @@ void FramebufferRenderer::initializeBuffers() {
         return;
     }
 
+    if (framebuffers) {
+        for (auto& oldPass : *framebuffers) {
+            ES3Utils::deleteFramebuffer(std::move(oldPass));
+        }
+    }
     framebuffers = std::move(newPasses);
     if (framebuffer != nullptr && framebuffer->framebuffer != 0) {
         // Some cores (YabaSanshiro) ask for the framebuffer once and keep drawing into it. A new framebuffer

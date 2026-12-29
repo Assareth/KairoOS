@@ -18,6 +18,7 @@
 #ifndef LIBRETRODROID_FRAMEBUFFERRENDERER_H
 #define LIBRETRODROID_FRAMEBUFFERRENDERER_H
 
+#include <EGL/egl.h>
 #include "GLES3/gl3.h"
 #include "GLES3/gl3ext.h"
 
@@ -35,6 +36,7 @@ public:
         bool stencil,
         ShaderManager::Chain shaders
     );
+    ~FramebufferRenderer() override;
     uintptr_t getTexture() override;
     uintptr_t getFramebuffer() override;
     void onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) override;
@@ -65,6 +67,7 @@ private:
 
     ShaderManager::Chain shaders;
     std::unique_ptr<ES3Utils::Framebuffers> framebuffers = std::make_unique<ES3Utils::Framebuffers>();
+    EGLContext ownerContext_ = EGL_NO_CONTEXT;
 
     void initializeBuffers();
 };

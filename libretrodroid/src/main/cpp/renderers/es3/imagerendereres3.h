@@ -22,6 +22,7 @@
 #include "../../libretro-common/include/libretro.h"
 #include "es3utils.h"
 
+#include <EGL/egl.h>
 #include "GLES3/gl3.h"
 
 #include <cstdint>
@@ -34,6 +35,7 @@ namespace libretrodroid {
 class ImageRendererES3: public Renderer {
 public:
     explicit ImageRendererES3();
+    ~ImageRendererES3() override;
     uintptr_t getTexture() override;
     uintptr_t getFramebuffer() override;
     void onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) override;
@@ -65,6 +67,7 @@ private:
 
     ShaderManager::Chain shaders;
     std::unique_ptr<ES3Utils::Framebuffers> framebuffers = std::make_unique<ES3Utils::Framebuffers>();
+    EGLContext ownerContext_ = EGL_NO_CONTEXT;
     std::vector<uint8_t> conversionScratch_;
 };
 

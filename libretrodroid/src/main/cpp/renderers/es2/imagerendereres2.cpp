@@ -21,9 +21,18 @@
 
 namespace libretrodroid {
 
-ImageRendererES2::ImageRendererES2() {
+ImageRendererES2::ImageRendererES2()
+    : ownerContext_(eglGetCurrentContext()) {
     glGenTextures(1, &currentTexture);
     glBindTexture(GL_TEXTURE_2D, currentTexture);
+}
+
+ImageRendererES2::~ImageRendererES2() {
+    const EGLContext current = eglGetCurrentContext();
+    if (current != EGL_NO_CONTEXT && current == ownerContext_ && currentTexture != 0) {
+        glDeleteTextures(1, &currentTexture);
+        currentTexture = 0;
+    }
 }
 
 void ImageRendererES2::onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) {
