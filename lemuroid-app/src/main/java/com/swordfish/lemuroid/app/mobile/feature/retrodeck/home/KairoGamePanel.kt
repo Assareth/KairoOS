@@ -15,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,7 +49,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -66,7 +64,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
@@ -115,7 +112,6 @@ internal fun KairoGamePanel(
     onPlay: (Game) -> Unit,
     onDetails: (Game) -> Unit,
     onFavoriteToggle: (Game, Boolean) -> Unit,
-    onActivatePanel: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalKairoAccent.current
@@ -153,19 +149,12 @@ internal fun KairoGamePanel(
             if (game.playTimeMs > 0L) PlayTimeTracker.formatDurationShort(game.playTimeMs) else null
         }
 
-    val currentOnPlay by rememberUpdatedState(onPlay)
-
     BoxWithConstraints(
         modifier =
             modifier
                 .focusGroup()
                 .clip(shape)
-                .kairoGlass(active = panelActive, radius = radius)
-                .pointerInput(game.id) {
-                    detectTapGestures(
-                        onDoubleTap = { currentOnPlay(game) },
-                    )
-                },
+                .kairoGlass(active = panelActive, radius = radius),
     ) {
         val compactHeight = !isPortraitModal && maxHeight < 280.dp
         val heroHeight =

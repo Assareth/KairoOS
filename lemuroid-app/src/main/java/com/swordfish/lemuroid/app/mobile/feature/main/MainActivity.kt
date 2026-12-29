@@ -151,6 +151,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         super.onCreate(savedInstanceState)
 
         com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.load(applicationContext)
+        com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckSoundEffects.init(applicationContext)
         applyImmersiveMode(
             com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences.immersiveLauncher.value,
         )

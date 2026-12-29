@@ -303,12 +303,8 @@ fun RetroDeckHomeScreen(
         val modalLock = panelOpen && !wide
 
         fun handleCoverClick(item: Game) {
-            if (wide && inputMode == InputMode.Touch) {
-                if (panelOpen) viewModel.closeDetails()
-                selectOnly(item)
-            } else {
-                openDetailsFor(item)
-            }
+            // KAIRO contract: A / tap always opens the game sheet; only the Play button launches.
+            openDetailsFor(item)
         }
 
         val headingTitle =
@@ -499,10 +495,11 @@ fun RetroDeckHomeScreen(
                             },
                             onPlay = { game ->
                                 if (viewModel.detailsGame.value?.id != game.id) {
-                                    viewModel.openDetails(game)
+                                    openDetailsFor(game)
+                                } else {
+                                    RetroDeckSoundEffects.play(Sfx.CONFIRM)
+                                    onGamePlay(game)
                                 }
-                                RetroDeckSoundEffects.play(Sfx.CONFIRM)
-                                onGamePlay(game)
                             },
                             onDetails = { game ->
                                 RetroDeckSoundEffects.play(Sfx.TICK)
@@ -512,7 +509,6 @@ fun RetroDeckHomeScreen(
                                 RetroDeckSoundEffects.play(Sfx.TICK)
                                 onFavoriteToggle(game, favorite)
                             },
-                            onActivatePanel = { openDetailsFor(panelGame) },
                             modifier =
                                 Modifier
                                     .fillMaxHeight()
@@ -598,8 +594,10 @@ fun RetroDeckHomeScreen(
                                 viewModel.closeDetails()
                             },
                             onPlay = { game ->
-                                RetroDeckSoundEffects.play(Sfx.CONFIRM)
-                                onGamePlay(game)
+                                if (viewModel.detailsGame.value?.id == game.id) {
+                                    RetroDeckSoundEffects.play(Sfx.CONFIRM)
+                                    onGamePlay(game)
+                                }
                             },
                             onDetails = { game ->
                                 RetroDeckSoundEffects.play(Sfx.TICK)

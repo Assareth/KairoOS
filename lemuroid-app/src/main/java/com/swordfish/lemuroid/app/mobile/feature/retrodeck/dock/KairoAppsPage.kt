@@ -63,6 +63,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -108,8 +111,11 @@ internal fun KairoAppsPage(onBack: () -> Unit) {
     val labelCache = remember { mutableStateMapOf<String, String>() }
     val iconCache = remember { LruCache<String, ImageBitmap>(APP_ICON_CACHE_ENTRIES) }
 
-    // Refresh automatically when packages are added, removed, or replaced.
-    DisposableEffect(appContext) {
+    // Refresh automatically when packages are added, removed, or replaced while visible.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(appContext, lifecycle) {
+        var registered = false
+        var stoppedOnce = false
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(
@@ -134,14 +140,42 @@ internal fun KairoAppsPage(onBack: () -> Unit) {
                 addAction(Intent.ACTION_PACKAGE_CHANGED)
                 addDataScheme("package")
             }
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                appContext.registerReceiver(receiver, filter)
+        fun register() {
+            if (registered) return
+            registered = true
+            if (stoppedOnce) {
+                reloadVersion++
+            }
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    appContext.registerReceiver(receiver, filter)
+                }
             }
         }
-        onDispose { runCatching { appContext.unregisterReceiver(receiver) } }
+        fun unregister() {
+            if (!registered) return
+            registered = false
+            stoppedOnce = true
+            runCatching { appContext.unregisterReceiver(receiver) }
+        }
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> register()
+                    Lifecycle.Event.ON_STOP -> unregister()
+                    else -> Unit
+                }
+            }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            register()
+        }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            unregister()
+        }
     }
 
     LaunchedEffect(appContext, reloadVersion) {

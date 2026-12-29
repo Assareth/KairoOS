@@ -79,6 +79,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -127,9 +130,11 @@ fun RetroDeckSettingsScreen(
     val glyphStyle by RetroDeckPreferences.glyphStyle
 
     val configuration = LocalConfiguration.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var controllers by remember(context) { mutableStateOf(connectedControllers(context)) }
-    DisposableEffect(context) {
+    DisposableEffect(context, lifecycle) {
         val inputManager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
+        var registered = false
         val listener =
             object : InputManager.InputDeviceListener {
                 override fun onInputDeviceAdded(deviceId: Int) = refresh()
@@ -142,9 +147,32 @@ fun RetroDeckSettingsScreen(
                     controllers = connectedControllers(context)
                 }
             }
-        inputManager?.registerInputDeviceListener(listener, null)
-        onDispose {
+        fun register() {
+            if (registered) return
+            registered = true
+            controllers = connectedControllers(context)
+            inputManager?.registerInputDeviceListener(listener, null)
+        }
+        fun unregister() {
+            if (!registered) return
+            registered = false
             runCatching { inputManager?.unregisterInputDeviceListener(listener) }
+        }
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> register()
+                    Lifecycle.Event.ON_STOP -> unregister()
+                    else -> Unit
+                }
+            }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            register()
+        }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            unregister()
         }
     }
     val deviceInfo = remember(context, configuration) { readDeviceSummary(context) }

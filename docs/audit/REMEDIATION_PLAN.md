@@ -2,7 +2,7 @@
 
 **Basato integralmente su:** [FULL_REPOSITORY_AUDIT.md](FULL_REPOSITORY_AUDIT.md)  
 **Baseline Git di partenza:** `188dde59` (`tag: checkpoint-kairo-pacing-adpf-stable`)  
-**Stato attuale:** Esecuzione incrementale Wave 1 in corso (`G01` completato; nessun push).
+**Stato attuale:** Wave 1 parziale: `G01`–`G05`, `G07`, `G10` completati (automatico, locali, nessun push); `G06`, `G08`, `G09` in attesa di decisioni progettuali.
 
 ### Registro Avanzamento Wave 1
 
@@ -15,6 +15,9 @@
 | **G05** | `Completato (automatico)` | `checkpoint-fix-g05-egl-gl-leaks-shaders` | `retrodeck-gradle :libretrodroid:assembleDebug` (`arm64-v8a` + `armeabi-v7a`, 48s) e `:libretrodroid:testDebugUnitTest` (11s) = `BUILD SUCCESSFUL`; `glslangValidator` non installato su host | `pending-device` (context loss EGL su `SM-A336B`, 30 cambi filtro `Sharp/CUT2/CUT3`, verifica visiva `NaN`) |
 | **G06** | `In attesa decisione` | — | Decisione #1 aperta: `citra_shaders_accurate_mul` (`enabled` vs `disabled`) | `pending-device` (10 cold launch MK7 `/top-app` su `SM-A336B`) |
 | **G07** | `Completato (automatico)` | `checkpoint-fix-g07-lifecycle-saves-tv` | `retrodeck-gradle :libretrodroid:assembleDebug :libretrodroid:testDebugUnitTest :lemuroid-app:testFreeDynamicDebugUnitTest :retrograde-app-shared:testDebugUnitTest` = `BUILD SUCCESSFUL` (3m 49s; `1/1` + `89/89` + `101/101`, incl. `GameLifecycleContractsTest` `4/4`) | `pending-device` (TV Menu/Back Leanback, AutoSave background core HW 3D, uscita su stallo `>750 ms` senza ANR) |
+| **G08** | `In attesa decisione` | — | Decisione #2 aperta: cambio `applicationId` e disabilitazione/redirect `AppUpdater` | — |
+| **G09** | `In attesa decisione` | — | Decisione #3 aperta: skin Arcadune legacy in Impostazioni vs store `RetroDeckGameplayPrefsStore` | `pending-device` (drag touch/mini-screen e verifica no-blur) |
+| **G10** | `Completato (automatico)` | `checkpoint-fix-g10-launcher-ux-bg-sfx` | Verificato insieme a G07 in `retrodeck-gradle :lemuroid-app:testFreeDynamicDebugUnitTest` (`89/89`, incl. `RetroDeckSoundEffectsAndUxTest` `4/4`, 0 fail/err/skip); commit e tag separati | `pending-device` (D-pad/A/B/tap Home → scheda → Gioca; wakeup background con `:game` attivo; `dumpsys media.audio_flinger`) |
 
 ---
 

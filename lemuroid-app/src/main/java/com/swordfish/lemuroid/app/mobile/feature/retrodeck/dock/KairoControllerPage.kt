@@ -55,6 +55,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,9 +109,11 @@ internal fun KairoControllerPage(
     var history by remember { mutableStateOf<List<ObservedKeyFeedback>>(emptyList()) }
     val eventCounter = remember { longArrayOf(0L) }
 
-    // Event-driven device listener (zero polling).
-    DisposableEffect(appContext) {
+    // Event-driven device listener scoped to ON_START/ON_STOP (zero background wakeups).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(appContext, lifecycle) {
         val inputManager = appContext.getSystemService(Context.INPUT_SERVICE) as? InputManager
+        var registered = false
         val listener =
             object : InputManager.InputDeviceListener {
                 override fun onInputDeviceAdded(deviceId: Int) = refresh()
@@ -121,8 +126,33 @@ internal fun KairoControllerPage(
                     devices = readControllerInfos(appContext)
                 }
             }
-        inputManager?.registerInputDeviceListener(listener, null)
-        onDispose { runCatching { inputManager?.unregisterInputDeviceListener(listener) } }
+        fun register() {
+            if (registered) return
+            registered = true
+            devices = readControllerInfos(appContext)
+            inputManager?.registerInputDeviceListener(listener, null)
+        }
+        fun unregister() {
+            if (!registered) return
+            registered = false
+            runCatching { inputManager?.unregisterInputDeviceListener(listener) }
+        }
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> register()
+                    Lifecycle.Event.ON_STOP -> unregister()
+                    else -> Unit
+                }
+            }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            register()
+        }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            unregister()
+        }
     }
 
     val recordKeyEvent: (KeyEvent) -> Boolean = { native ->

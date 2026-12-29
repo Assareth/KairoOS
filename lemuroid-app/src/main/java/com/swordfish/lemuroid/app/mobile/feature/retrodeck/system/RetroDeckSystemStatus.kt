@@ -31,6 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,23 +53,31 @@ data class RetroDeckSystemStatus(
 @Composable
 fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
     val context = LocalContext.current.applicationContext
-    var status by remember {
-        mutableStateOf(
-            RetroDeckSystemStatus(
-                clockText = formatClockNow(),
-                batteryPercent = readBattery(context).first,
-                isCharging = readBattery(context).second,
-                wifiConnected = isWifiConnected(context),
-                connectedControllerName = connectedControllers(context).firstOrNull()?.name,
-                controllerCount = connectedControllers(context).size,
-                isNintendoLayoutHint = detectNintendoLayout(connectedControllers(context).firstOrNull()?.name),
-            ),
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    fun snapshot(): RetroDeckSystemStatus {
+        val (pct, charging) = readBattery(context)
+        val pads = connectedControllers(context)
+        val first = pads.firstOrNull()?.name
+        return RetroDeckSystemStatus(
+            clockText = formatClockNow(),
+            batteryPercent = pct,
+            isCharging = charging,
+            wifiConnected = isWifiConnected(context),
+            connectedControllerName = first,
+            controllerCount = pads.size,
+            isNintendoLayoutHint = detectNintendoLayout(first),
         )
     }
 
-    DisposableEffect(context) {
+    var status by remember { mutableStateOf(snapshot()) }
+
+    DisposableEffect(context, lifecycle) {
         val mainHandler = Handler(Looper.getMainLooper())
-        val disposed = AtomicBoolean(false)
+        val active = AtomicBoolean(false)
+        val connectivityManager =
+            context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val inputManager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
 
         val timeAndBatteryReceiver =
             object : BroadcastReceiver() {
@@ -74,7 +85,7 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
                     ctx: Context?,
                     intent: Intent?,
                 ) {
-                    if (disposed.get()) return
+                    if (!active.get()) return
                     when (intent?.action) {
                         Intent.ACTION_TIME_TICK,
                         Intent.ACTION_TIME_CHANGED,
@@ -94,13 +105,9 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
                 addAction(Intent.ACTION_TIMEZONE_CHANGED)
                 addAction(Intent.ACTION_BATTERY_CHANGED)
             }
-        context.registerReceiver(timeAndBatteryReceiver, filter)
-
-        val connectivityManager =
-            context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val postWifiUpdate: (Boolean?) -> Unit = { explicitWifi ->
             mainHandler.post {
-                if (!disposed.get()) {
+                if (active.get()) {
                     val connected = explicitWifi ?: isWifiConnected(context)
                     status = status.copy(wifiConnected = connected)
                 }
@@ -127,9 +134,6 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
             NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                 .build()
-        runCatching { connectivityManager?.registerNetworkCallback(networkRequest, networkCallback) }
-
-        val inputManager = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
         val deviceListener =
             object : InputManager.InputDeviceListener {
                 override fun onInputDeviceAdded(deviceId: Int) = refreshControllers()
@@ -139,7 +143,7 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
                 override fun onInputDeviceChanged(deviceId: Int) = refreshControllers()
 
                 private fun refreshControllers() {
-                    if (disposed.get()) return
+                    if (!active.get()) return
                     val pads = connectedControllers(context)
                     val first = pads.firstOrNull()?.name
                     status =
@@ -150,14 +154,39 @@ fun rememberRetroDeckSystemStatus(): RetroDeckSystemStatus {
                         )
                 }
             }
-        inputManager?.registerInputDeviceListener(deviceListener, mainHandler)
 
-        onDispose {
-            disposed.set(true)
+        fun register() {
+            if (!active.compareAndSet(false, true)) return
+            status = snapshot()
+            context.registerReceiver(timeAndBatteryReceiver, filter)
+            runCatching { connectivityManager?.registerNetworkCallback(networkRequest, networkCallback) }
+            inputManager?.registerInputDeviceListener(deviceListener, mainHandler)
+        }
+
+        fun unregister() {
+            if (!active.compareAndSet(true, false)) return
             runCatching { context.unregisterReceiver(timeAndBatteryReceiver) }
             runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
             runCatching { inputManager?.unregisterInputDeviceListener(deviceListener) }
             mainHandler.removeCallbacksAndMessages(null)
+        }
+
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> register()
+                    Lifecycle.Event.ON_STOP -> unregister()
+                    else -> Unit
+                }
+            }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            register()
+        }
+
+        onDispose {
+            lifecycle.removeObserver(observer)
+            unregister()
         }
     }
 
