@@ -1,0 +1,188 @@
+=== DISPLAY ===
+  DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4633128672291735932", 1080 x 2400, modeId 1, renderFrameRate 90.0, hasArrSupport false, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supportedRefreshRates [90.0, 60.0], defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, parentModeId=-1, sfModeId=0, flags=, width=1080, height=2400, fps=90.0, vsync=90.0, alternativeRefreshRates=[60.0], supportedHdrTypes=[]}, {id=2, parentModeId=-1, sfModeId=1, flags=, width=1080, height=2400, fps=60.0, vsync=60.0, alternativeRefreshRates=[90.0], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0, 7, 9], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 450, 409.432 x 411.891 dpi, appVsyncOff 2000000, presDeadline 11111111, cutout DisplayCutout{insets=Rect(0, 88 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(512, 32 - 568, 88), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1080 physicalDisplayHeight=2400 density={2.8125} cutoutSpec={M 0,0 M 0,11.43427858034597 a 9.899054752987353,9.899054752987353 0 1,0 0,19.79810950597471 a 9.899054752987353,9.899054752987353 0 1,0 0,-19.79810950597471 Z @dp} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, touch INTERNAL, rotation 0, type INTERNAL, address StablePhysical{id=4633128672291735932, port=124}, deviceProductInfo DeviceProductInfo{name=samsung lcd  , manufacturerPnpId=SAM, productId=0, modelYear=null, manufactureDate=ManufactureDate{week=16, year=2020}, connectionToSinkType=1, edidStructureMetadata=EdidStructureMetadata{version=0, revision=0}, videoInputType=0}, state ON, committedState ON, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.5019608, brightnessDim 0.047058824, hdrSdrRatio NaN, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{type=2, displayWidth=1080, displayHeight=2400, physicalPixelDisplaySizeRatio=1.0, rotation=0, offsetX=0, offsetY=0, scale=1.0}}
+    mDisplayModeSpecs={baseModeId=1 allowGroupSwitching=false primary=physical: (60.0 90.0) render:  (60.0 90.0) appRequest=physical: (0.0 90.0) render:  (0.0 90.0) idleScreenRefreshRateConfig=null workDurationsData=null}
+    mDisplayModeSpecsInvalid=false
+    mActiveModeId=1
+    mBaseDisplayInfo=DisplayInfo{"Built-in Screen", displayId 0, displayGroupId 0, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, FLAG_ALLOWS_CONTENT_MODE_SWITCH, real 1080 x 2400, largest app 1080 x 2400, smallest app 1080 x 2400, appVsyncOff 2000000, presDeadline 11111111, mode 1, renderFrameRate 90.0, hasArrSupport false, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supportedRefreshRates [90.0, 60.0], frameRateVelocityMapping [], defaultMode 1, userPreferredModeId -1, supportedModes [{id=1, parentModeId=-1, sfModeId=0, flags=, width=1080, height=2400, fps=90.0, vsync=90.0, alternativeRefreshRates=[60.0], supportedHdrTypes=[]}, {id=2, parentModeId=-1, sfModeId=1, flags=, width=1080, height=2400, fps=60.0, vsync=60.0, alternativeRefreshRates=[90.0], supportedHdrTypes=[]}], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, isForceSdr false, userDisabledHdrTypes [], minimalPostProcessingSupported false, rotation 0, state ON, committedState ON, type INTERNAL, uniqueId "local:4633128672291735932", app 1080 x 2400, density 450 (409.432 x 411.891) dpi, layerStack 0, colorMode 0, supportedColorModes [0, 7, 9], address StablePhysical{id=4633128672291735932, port=124}, deviceProductInfo DeviceProductInfo{name=samsung lcd  , manufacturerPnpId=SAM, productId=0, modelYear=null, manufactureDate=ManufactureDate{week=16, year=2020}, connectionToSinkType=1, edidStructureMetadata=EdidStructureMetadata{version=0, revision=0}, videoInputType=0}, removeMode 0, refreshRateOverride 0.0, brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.5019608, brightnessDim 0.047058824, installOrientation ROTATION_0, layoutLimitedRefreshRate null, hdrSdrRatio not_available, thermalRefreshRateThrottling {}, thermalBrightnessThrottlingDataId default, canHostTasks true}
+    mOverrideDisplayInfo=DisplayInfo{"Built-in Screen", displayId 0, displayGroupId 0, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, FLAG_ALLOWS_CONTENT_MODE_SWITCH, real 1080 x 2400, largest app 2400 x 2400, smallest app 1080 x 1080, appVsyncOff 2000000, presDeadline 11111111, mode 1, renderFrameRate 90.0, hasArrSupport false, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supportedRefreshRates [90.0, 60.0], frameRateVelocityMapping [], defaultMode 1, userPreferredModeId -1, supportedModes [{id=1, parentModeId=-1, sfModeId=0, flags=, width=1080, height=2400, fps=90.0, vsync=90.0, alternativeRefreshRates=[60.0], supportedHdrTypes=[]}, {id=2, parentModeId=-1, sfModeId=1, flags=, width=1080, height=2400, fps=60.0, vsync=60.0, alternativeRefreshRates=[90.0], supportedHdrTypes=[]}], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, isForceSdr false, userDisabledHdrTypes [], minimalPostProcessingSupported false, rotation 0, state ON, committedState ON, type INTERNAL, uniqueId "local:4633128672291735932", app 1080 x 2400, density 450 (409.432 x 411.891) dpi, layerStack 0, colorMode 0, supportedColorModes [0, 7, 9], address StablePhysical{id=4633128672291735932, port=124}, deviceProductInfo DeviceProductInfo{name=samsung lcd  , manufacturerPnpId=SAM, productId=0, modelYear=null, manufactureDate=ManufactureDate{week=16, year=2020}, connectionToSinkType=1, edidStructureMetadata=EdidStructureMetadata{version=0, revision=0}, videoInputType=0}, removeMode 0, refreshRateOverride 0.0, brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.5019608, brightnessDim 0.047058824, installOrientation ROTATION_0, layoutLimitedRefreshRate null, hdrSdrRatio not_available, thermalRefreshRateThrottling {}, thermalBrightnessThrottlingDataId default, canHostTasks true}
+    mDefaultRefreshRate: 90.0
+    mDefaultPeakRefreshRate: 90.0
+    mRefreshRateChangeable: true
+      PRIORITY_DEFAULT_REFRESH_RATE -> RenderVote{ RefreshRateVote{  mMinRefreshRate=0.0, mMaxRefreshRate=90.0 } }
+      PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE -> RenderVote{ RefreshRateVote{  mMinRefreshRate=0.0, mMaxRefreshRate=90.0 } }
+      PRIORITY_USER_SETTING_PEAK_REFRESH_RATE -> CombinedVote{ mVotes=[PhysicalVote{ RefreshRateVote{  mMinRefreshRate=0.0, mMaxRefreshRate=90.0 } }, DisableRefreshRateSwitchingVote{ mDisableRefreshRateSwitching=false }] }
+      PRIORITY_APP_REQUEST_SIZE -> SizeVote{ mWidth=1080, mHeight=2400, mMinWidth=1080, mMinHeight=2400 }
+      PRIORITY_APP_REQUEST_BASE_MODE_REFRESH_RATE -> BaseModeRefreshRateVote{ mAppRequestBaseModeRefreshRate=90.0 }
+      PRIORITY_USER_SETTING_MIN_RENDER_FRAME_RATE -> RenderVote{ RefreshRateVote{  mMinRefreshRate=60.0, mMaxRefreshRate=Infinity } }
+=== SF ===
+    KernelIdleTimer=false
+    ContentDetection=true
+
+Policy
+    pacesetterDisplayId=4633128672291735932
+    forcedPacesetterDisplayId=nullopt
+    layerHistory={size=112, active=3}
+	displayArea=2592000
+	GameFrameRateOverrides=
+		(uid, gameModeOverride, gameDefaultOverride)=
+    touchTimer=1000.000 ms
+
+FrameRateOverrides=none
+
+           app phase:      2000000 ns	         SF phase:      1000000 ns
+           app duration:  21222222 ns	         SF duration:  10111111 ns
+     early app phase:      2000000 ns	   early SF phase:      1000000 ns
+     early app duration:  21222222 ns	   early SF duration:  10111111 ns
+  GL early app phase:      2000000 ns	GL early SF phase:      1000000 ns
+--
+Pacesetter Display 4633128672291735932
+    renderRate=90.00 Hz
+    activeMode={id=0, hwcId=1, resolution=1080x2400, vsyncRate=90.00 Hz, dpi=409.43x411.89, group=0, vrrConfig=N/A, hdrOutputType=INVALID}
+    displayModes=
+        {id=0, hwcId=1, resolution=1080x2400, vsyncRate=90.00 Hz, dpi=409.43x411.89, group=0, vrrConfig=N/A, hdrOutputType=INVALID}
+        {id=1, hwcId=2, resolution=1080x2400, vsyncRate=60.00 Hz, dpi=409.43x411.89, group=0, vrrConfig=N/A, hdrOutputType=INVALID}
+    displayManagerPolicy={defaultModeId=0, allowGroupSwitching=false, primaryRanges={physical=[60.00 Hz, 90.00 Hz], render=[60.00 Hz, 90.00 Hz]}, appRequestRanges={physical=[0.00 Hz, 90.00 Hz], render=[0.00 Hz, 90.00 Hz]} idleScreenConfig=nullptr}
+    enableFrameRateOverride=false
+    idleTimer=
+        interval=1000.000 ms
+        controller=Platform
+    Total missed frame count: 20222
+    HWC missed frame count: 19326
+    GPU missed frame count: 4130
+    isModeChangePending=false
+--
+	mDisplayModePtr={id=0, hwcId=1, resolution=1080x2400, vsyncRate=90.00 Hz, dpi=409.43x411.89, group=0, vrrConfig=N/A, hdrOutputType=INVALID}
+	Refresh Rate Map:
+		For ideal period 16.67ms: period = 16.67ms, intercept = 0
+		For ideal period 11.11ms: period = 11.15ms, intercept = 16058
+	mTimelines.size()=1
+VsyncDispatch:
+	Timer:
+		DebugState: Waiting
+--
+    input{(0x0) canOccludePresentation touchableRegion={0,0,2400,1080}} desiredHdrSdrRatio=1
+  Layer [7297] c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity](BLAST)#7297
+    visible reason= buffer=48511655608325 frame=1017 contentDirty
+    bounds={0,0,2400,1080}
+    input{(NO_INPUT_CHANNEL) canOccludePresentation touchableRegion={0,0,0,0}}
+  Layer [7298] Background for c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#7298
+    visible reason= color{< 0, 0, 0, 1 >}
+    bounds={0,0,2400,1080}
+    input{(NO_INPUT_CHANNEL) canOccludePresentation touchableRegion={0,0,0,0}}
+
+Input list
+LayerStack=0
+--
+    input{(0x0) canOccludePresentation touchableRegion={0,0,2400,1080}} desiredHdrSdrRatio=1
+  Layer [7297] c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity](BLAST)#7297
+    visible reason= buffer=48511655608325 frame=1017 contentDirty
+    bounds={0,0,2400,1080}
+    input{(NO_INPUT_CHANNEL) canOccludePresentation touchableRegion={0,0,0,0}}
+  Layer [7298] Background for c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#7298
+    visible reason= color{< 0, 0, 0, 1 >}
+    bounds={0,0,2400,1080}
+    input{(NO_INPUT_CHANNEL) canOccludePresentation touchableRegion={0,0,0,0}}
+  Layer [7285] f2282d3 ActivityRecordInputSink io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity#7285
+    invisible reason=nothing to draw
+    bounds={-10800,-24000,24000,10800}
+--
+ │  │  │  │  │  │  │     ├─ f2282d3 ActivityRecordInputSink io.g[...]obile.feature.game.GameActivity#7285 pid=1044 uid=1000
+ │  │  │  │  │  │  │     ├─ c9eb86e io.github.shahrukhmaniyar.ar[...]obile.feature.game.GameActivity#7279 requestedFrameRate: {90.00 Hz FrameRateCompatibility::Exact FrameRateCategory::Default} pid=1044 uid=1000
+ │  │  │  │  │  │  │     │  ├─ VRI-io.github.shahrukhmaniyar.arcadu[...]obile.feature.game.GameActivity#7280 desiredHdrSdrRatio=1 pid=11295 uid=10401
+ │  │  │  │  │  │  │     │  │  ├─ (Relative) Background for c7981e4 SurfaceView[i[...]bile.feature.game.GameActivity]#7298 parent=7296 pid=11295 uid=10401
+ │  │  │  │  │  │  │     │  │  ├─ (Relative) c7981e4 SurfaceView[io.github.shahru[...]bile.feature.game.GameActivity]#7296 parent=7295 pid=11295 uid=10401
+ │  │  │  │  │  │  │     │  │  │  └─ c7981e4 SurfaceView[io.github.shahru[...]ature.game.GameActivity](BLAST)#7297 requestedFrameRate: {90.00 Hz FrameRateCompatibility::ExactOrMultiple FrameRateCategory::Default} pid=11295 uid=10401
+ │  │  │  │  │  │  │     │  │  └─ Bounds for - io.github.shahrukhmaniy[...]obile.feature.game.GameActivity#7295 pid=11295 uid=10401
+ │  │  │  │  │  │  │     │  └─ (Relative) ImeContainer#12 parent=7276 pid=1044 uid=1000
+ │  │  │  │  │  │  │     │     └─ WindowToken{48072d8 type=2011 android.os.Binder@aa93dbb}#1530 pid=1044 uid=1000
+ │  │  │  │  │  │  │     │        └─ Surface(name=6dad526 InputMethod#153[...]ation-leash of insets_animation#7290 pid=1044 uid=1000
+ │  │  │  │  │  │  │     │           └─ 6dad526 InputMethod#1531 pid=1044 uid=1000
+ │  │  │  │  │  │  └─ home_task_overlay_container#36 pid=2050 uid=10340
+--
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ c7981e4 SurfaceView[io.github.shahru[...]ature.game.GameActivity](BLAST)#7297
+           6 |            0 |     DEVICE |          0 |    0    0 1080 2400 |    0.0    0.0 1080.0 2400.0 |  90.00           Exact SeamedAndSeamless    [*]
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Window Infos:
+  max send vsync id: -1
+  max send delay (ns): 0 ns
+--
+    forceOptimizationPolicyForPower=false
+    optimizationPolicy=optimizeForPerformance
+    renderRate=90.00 Hz
+    activeMode={id=0, hwcId=1, resolution=1080x2400, vsyncRate=90.00 Hz, dpi=409.43x411.89, group=0, vrrConfig=N/A, hdrOutputType=INVALID}
+    displayModes=
+        {id=0, hwcId=1, resolution=1080x2400, vsyncRate=90.00 Hz, dpi=409.43x411.89, group=0, vrrConfig=N/A, hdrOutputType=INVALID}
+        {id=1, hwcId=2, resolution=1080x2400, vsyncRate=60.00 Hz, dpi=409.43x411.89, group=0, vrrConfig=N/A, hdrOutputType=INVALID}
+    displayManagerPolicy={defaultModeId=0, allowGroupSwitching=false, primaryRanges={physical=[60.00 Hz, 90.00 Hz], render=[60.00 Hz, 90.00 Hz]}, appRequestRanges={physical=[0.00 Hz, 90.00 Hz], render=[0.00 Hz, 90.00 Hz]} idleScreenConfig=nullptr}
+    enableFrameRateOverride=false
+    idleTimer=
+        interval=1000.000 ms
+        controller=Platform
+
+Virtual Display Helper Threads (Pooled by UID)
+    Status=None active
+
+--
+   Composition Display State:
+   isEnabled=true isSecure=true usesDeviceComposition=true 
+   usesClientComposition=false flipClientTarget=false reusedClientComposition=false 
+   layerFilter={layerStack=0 toInternalDisplay=true skipScreenshot=false }
+   transform (ROT_0) (IDENTITY)
+   layerStackSpace=ProjectionSpace{bounds=Rect(0, 0, 1080, 2400), content=Rect(0, 0, 1080, 2400), orientation=ROTATION_0} 
+   framebufferSpace=ProjectionSpace{bounds=Rect(0, 0, 1080, 2400), content=Rect(0, 0, 1080, 2400), orientation=ROTATION_0} 
+   orientedDisplaySpace=ProjectionSpace{bounds=Rect(0, 0, 1080, 2400), content=Rect(0, 0, 1080, 2400), orientation=ROTATION_0} 
+--
+   2 Layers
+  - Output Layer 0xb400007406ef9f20(c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity](BLAST)#7297)
+        Region visibleRegion (this=0xb400007406ef9f38, count=1)
+    [  0,   0, 1080, 2400]
+        Region visibleNonTransparentRegion (this=0xb400007406ef9fa0, count=1)
+    [  0,   0, 1080, 2400]
+        Region coveredRegion (this=0xb400007406efa008, count=1)
+    [  0,   0, 1080, 2400]
+--
+	planes: R/G/B/A:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#1(BLAST Consumer)1, id:2357937051291, size:10360.75KiB, w/h:1080x2400, usage: 0x40000000000b00, req fmt:2, fourcc/mod:875709016/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#1(BLAST Consumer)1, id:2357937051283, size:10360.75KiB, w/h:1080x2400, usage: 0x40000000000b00, req fmt:2, fourcc/mod:875709016/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#1(BLAST Consumer)1, id:2357937051282, size:10360.75KiB, w/h:1080x2400, usage: 0x40000000000b00, req fmt:2, fourcc/mod:875709016/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:VRI[GameActivity]#0(BLAST Consumer)0, id:2357937051269, size:10360.75KiB, w/h:1080x2400, usage: 0xb00, req fmt:1, fourcc/mod:875708993/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B/A:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#1(BLAST Consumer)1, id:2357937051284, size:10360.75KiB, w/h:1080x2400, usage: 0x40000000000b00, req fmt:2, fourcc/mod:875709016/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#1(BLAST Consumer)1, id:2357937051283, size:10360.75KiB, w/h:1080x2400, usage: 0x40000000000b00, req fmt:2, fourcc/mod:875709016/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:VRI[GameActivity]#0(BLAST Consumer)0, id:2357937051270, size:10360.75KiB, w/h:1080x2400, usage: 0xb00, req fmt:1, fourcc/mod:875708993/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B/A:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:screenshot, id:2357937051292, size:10200.75KiB, w/h:1080x2400, usage: 0xb33, req fmt:1, fourcc/mod:875708993/0, dataspace: 0x0, compressed: false
+	planes: R/G/B/A:	 w/h:1088x2400, stride:4352 bytes, size:10445568
++ name:c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#1(BLAST Consumer)1, id:2357937051282, size:10360.75KiB, w/h:1080x2400, usage: 0x40000000000b00, req fmt:2, fourcc/mod:875709016/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:VRI[Taskbar]#0(BLAST Consumer)0, id:2357937051277, size:340.75KiB, w/h:1080x68, usage: 0xb00, req fmt:1, fourcc/mod:875708993/0, dataspace: 0x8810000, compressed: false
+	planes: R/G/B/A:	 w/h:1088x80, stride:4352 bytes, size:348928
++ name:VRI[GameActivity]#0(BLAST Consumer)0, id:2357937051271, size:10360.75KiB, w/h:1080x2400, usage: 0xb00, req fmt:1, fourcc/mod:875708993/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B/A:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:VRI[GameActivity]#0(BLAST Consumer)0, id:2357937051268, size:10360.75KiB, w/h:1080x2400, usage: 0xb00, req fmt:1, fourcc/mod:875708993/576460752303423553, dataspace: 0x8810000, compressed: true
+--
+	planes: R/G/B/A:	 w/h:2400x1088, stride:9600 bytes, size:10445568
++ name:c7981e4 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity]#1(BLAST Consumer)1, id:2357937051284, size:10360.75KiB, w/h:1080x2400, usage: 0x40000000000b00, req fmt:2, fourcc/mod:875709016/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B:	 w/h:1088x2400, stride:4352 bytes, size:10609408
++ name:VRI[StatusBar]#1(BLAST Consumer)1, id:2357937051281, size:408.75KiB, w/h:88x1080, usage: 0xb00, req fmt:1, fourcc/mod:875708993/0, dataspace: 0x8810000, compressed: false
+	planes: R/G/B/A:	 w/h:96x1088, stride:384 bytes, size:418560
++ name:VRI[MainActivity]#0(BLAST Consumer)0, id:2357937051261, size:10360.75KiB, w/h:1080x2400, usage: 0xb00, req fmt:1, fourcc/mod:875708993/576460752303423553, dataspace: 0x8810000, compressed: true
+	planes: R/G/B/A:	 w/h:1088x2400, stride:4352 bytes, size:10609408
+=== SF_LAYERS_VOTES ===
+Build configuration: [sf PRESENT_TIME_OFFSET=0 FORCE_HWC_FOR_RBG_TO_YUV=0 MAX_VIRT_DISPLAY_DIM=0 RUNNING_WITHOUT_SYNC_FRAMEWORK=0 NUM_FRAMEBUFFER_SURFACE_BUFFERS=2]
+
+Display identification data:
+Display 4633128672291735932 (HWC display 0): port=124 pnpId=SAM screenPartStatus=UNSUPPORTED displayName="samsung lcd  "
+
+Wide-Color information:
+Device supports wide color: 1
+DisplayColorSetting: Managed
+Display 4633128672291735932 color modes:
+    ColorMode::SRGB (7)

@@ -1,0 +1,59 @@
+{
+  "pid": "30464",
+  "duration_actual_s": 600.0,
+  "windows": 60,
+  "died_at_s": null,
+  "fps_mean": 59.97,
+  "fps_min": 59.35,
+  "fps_max": 60.05,
+  "fps_p5": 59.93,
+  "cpuset_counts": {
+    "/top-app": 60
+  },
+  "big_min_max_c": [
+    68.0,
+    75.0
+  ],
+  "g3d_min_max_c": [
+    63.0,
+    69.0
+  ],
+  "bat_start_end_c": [
+    33.1,
+    35.9
+  ],
+  "pss_start_end_max_mib": [
+    684.5,
+    711.5,
+    711.7
+  ],
+  "charge_start_end_uah": [
+    2405000,
+    2180000
+  ],
+  "charge_delta_mah": -225.0,
+  "cool_cpufreq0_states": [
+    "0/15"
+  ],
+  "cool_cpufreq1_states": [
+    "0/19"
+  ],
+  "cool_gpufreq0_states": [
+    "0/11"
+  ],
+  "audio_underruns_total": 51,
+  "sf_mode_switches_total": 42,
+  "sf_ring_overflows": 3,
+  "refresh_ns_hist": {
+    "11111111": 870
+  },
+  "launcher_post_10m": {
+    "state_after_game": "ax=0 shares=1024 p0=533000 p6=533000",
+    "layer": "VRI-com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher#8813",
+    "frames": 370,
+    "dt_p50_ms": 11.15,
+    "dt_p95_ms": 11.17,
+    "dt_p99_ms": 68.15,
+    "pct_11ms": 98.4
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "label": "kairo_as_hwprobe_locked90_30s",
+  "pkg": "io.github.shahrukhmaniyar.arcadune.debug",
+  "pid": "7084",
+  "layer": "c82b25a SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity](BLAST)#7196",
+  "duration_req_s": 30.0,
+  "active_s": 31.11,
+  "tap_interval_s": 0.0,
+  "frames": 533,
+  "ring_overflows": 1,
+  "fps": 17.13,
+  "low1_mean_fps": 4.52,
+  "low1_p99_fps": 6.41,
+  "ft_mean_ms": 58.37,
+  "ft_stddev_ms": 51.93,
+  "ft_p50_ms": 33.454,
+  "ft_p95_ms": 144.966,
+  "ft_p99_ms": 156.117,
+  "ft_p999_ms": 299.652,
+  "ft_max_ms": 323.38,
+  "pct_16ms_slot": 0.0,
+  "pct_11ms_slot": 15.9,
+  "pct_22ms_slot": 18.8,
+  "pct_33ms_slot": 27.6,
+  "pct_jumps_gt_8ms": 75.4,
+  "stutters_gt_50ms": 174,
+  "stutters_gt_100ms": 133,
+  "stutters_gt_250ms": 2,
+  "refresh_ns_hist": {
+    "16666667": 71
+  },
+  "refresh_ns_flips": 0,
+  "sf_mode_changes": 0,
+  "sf_to_60hz": 0,
+  "sf_to_90hz": 0,
+  "sound_empty_events": 47,
+  "fpssync_lines": [],
+  "cpu_pct_1c": 323.2,
+  "big_max_c": 46.0,
+  "g3d_max_c": 44.0,
+  "top_deltas_ms": [
+    [
+      33,
+      147
+    ],
+    [
+      22,
+      100
+    ],
+    [
+      11,
+      85
+    ],
+    [
+      145,
+      59
+    ],
+    [
+      134,
+      51
+    ],
+    [
+      45,
+      27
+    ],
+    [
+      67,
+      21
+    ],
+    [
+      78,
+      15
+    ],
+    [
+      156,
+      8
+    ],
+    [
+      123,
+      7
+    ]
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "layer": "VRI-com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher#7546",
+  "frames": 373,
+  "valid_dts": 365,
+  "refresh_ns_hist": {
+    "11111111": 6
+  },
+  "dt_p50_ms": 11.15,
+  "dt_p95_ms": 11.16,
+  "dt_p99_ms": 11.2,
+  "dt_max_ms": 156.11,
+  "pct_11ms": 99.2,
+  "pct_16ms": 0.0,
+  "pct_22ms": 0.3,
+  "pct_ge31ms": 0.5
+}

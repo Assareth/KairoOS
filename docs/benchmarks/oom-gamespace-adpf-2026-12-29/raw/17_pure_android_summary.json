@@ -1,0 +1,86 @@
+{
+  "launcher_layer": "RequestedLayerState{VRI-com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher#7546 parentId=6665}",
+  "idle_10s": {
+    "total_busy_pct_of_800": 24.9,
+    "total_busy_pct_norm": 3.11,
+    "idle_pct_norm": 96.89,
+    "user_pct_norm": 1.09,
+    "sys_pct_norm": 1.65,
+    "irq_softirq_pct_norm": 0.37,
+    "sf_modes_hz": [
+      60.0,
+      60.0,
+      60.0,
+      60.0,
+      60.0
+    ],
+    "samples_p0cur_p0min_p6cur_p6min_big_lit_g3d_bat": [
+      [
+        "1344000",
+        "1344000",
+        "1344046",
+        "1344000",
+        "35000",
+        "34000",
+        "34000",
+        "28700"
+      ],
+      [
+        "1632000",
+        "1344000",
+        "1344000",
+        "1344000",
+        "34000",
+        "34000",
+        "34000",
+        "28700"
+      ],
+      [
+        "2002000",
+        "1344000",
+        "1344000",
+        "1344000",
+        "35000",
+        "34000",
+        "34000",
+        "28700"
+      ],
+      [
+        "1728000",
+        "1344000",
+        "1344000",
+        "1344000",
+        "35000",
+        "34000",
+        "34000",
+        "28700"
+      ],
+      [
+        "1920000",
+        "1344000",
+        "1344000",
+        "1344000",
+        "35000",
+        "34000",
+        "33000",
+        "28700"
+      ]
+    ]
+  },
+  "swipe_pacing": {
+    "frames": 0,
+    "valid_dts": 0,
+    "refresh_ns_hist": {
+      "11111111": 6
+    },
+    "dt_p50_ms": null,
+    "dt_p95_ms": null,
+    "dt_p99_ms": null,
+    "dt_max_ms": null,
+    "pct_11ms": 0.0,
+    "pct_16ms": 0.0,
+    "pct_22ms": 0.0,
+    "pct_ge31ms": 0.0
+  },
+  "top_idle": "Tasks: 593 total,   1 running, 592 sleeping,   0 stopped,   0 zombie\n  Mem:  5572648K total,  4383116K used,  1189532K free,     1292K buffers\n Swap:  3145724K total,  1082552K used,  2063172K free,  1429116K cached\n800%cpu   6%user   0%nice   8%sys 783%idle   0%iow   2%irq   1%sirq   0%host\n  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS\n12256 bluetooth    20   0  17G  59M  32M S  5.8   1.0  21:58.31 com.android.bluetooth\n20836 u0_a341      20   0  17G 153M  77M S  2.0   2.8   0:36.79 com.android.launcher3\n 1044 system       18  -2  23G 567M 448M S  2.0  10.4  44:04.21 system_server\n  897 bluetooth    20   0  10G 1.4M 1.4M S  1.8   0.0   8:48.38 android.hardware.bluetooth@1.0-service\n26886 shell        20   0  10G 3.8M 2.5M R  1.4   0.0   0:00.04 top -b -d 2 -n 2\n26887 shell        20   0  10G 2.3M 1.5M S  0.6   0.0   0:00.00 awk /^Tasks:/{n++} n==2\n  548 system       -3   0  12G  46M  36M S  0.6   0.8  30:43.18 surfaceflinger\n26742 root          0 -20    0    0    0 I  0.2   0.0   0:00.28 [kworker/u17:2-ib_unbound_highwq]\n25177 root         20   0    0    0    0 I  0.2   0.0   0:00.34 [kworker/u16:4-slsi_wlan_rx_dbg_sap]\n16716 u0_a325      10 -10  18G 109M  61M S  0.2   2.0   1:34.49 com.google.android.inputmethod.latin\n 2229 radio        20   0  17G  84M  49M S  0.2   1.5   1:11.17 com.android.phone\n  980 statsd       20   0  11G 4.4M 3.0M S  0.2   0.0   0:57.20 statsd\n  911 system       20   0  10G 2.4M 2.1M S  0.2   0.0   0:53.32 android.hardware.sensors-service.samsung-multihal\n"
+}

@@ -59,6 +59,7 @@ import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckQui
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckTouchEditor
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckTouchLayoutCatalog
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.TouchRouterEvent
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.findActivity
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.LocalRetroDeckPalette
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.RetroDeckPreferences
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.ui.paletteFor
@@ -251,6 +252,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         viewModel.createRetroView(context, lifecycle).apply {
                             viewport = fullViewport
                             screenRegions = targetRegions
+                            (context.findActivity() as? GameActivity)?.attachGameSurfaceView(this)
                         }
                     },
                     update = { view ->

@@ -22,6 +22,9 @@ import android.content.Context
 import android.graphics.PointF
 import android.graphics.RectF
 import android.opengl.GLSurfaceView
+import android.os.Build
+import android.os.PerformanceHintManager
+import android.os.Process
 import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -35,6 +38,7 @@ import androidx.lifecycle.coroutineScope
 import com.swordfish.libretrodroid.KtUtils.awaitUninterruptibly
 import com.swordfish.libretrodroid.gamepad.GamepadsManager
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -164,7 +168,17 @@ class GLRetroView(
     private var isAborted = false
     private val isDestroyed = AtomicBoolean(false)
 
-    private val retroGLEventsSubject = MutableSharedFlow<GLRetroEvents>(1)
+    private val retroGLEventsSubject =
+        MutableSharedFlow<GLRetroEvents>(
+            replay = 1,
+            extraBufferCapacity = 1,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+
+    @Volatile
+    private var perfHintSession: Any? = null
+    private var perfHintAttempted = false
+    private var perfHintThreadId = -1
     private val retroGLIssuesErrors = MutableSharedFlow<Int>(1)
 
     private val rumbleEventsSubject = MutableSharedFlow<RumbleEvent>()
@@ -250,6 +264,7 @@ class GLRetroView(
             return
         }
         isEmulationReady = false
+        closePerfHintSession()
         try {
             if (Thread.currentThread().name.startsWith("GLThread")) {
                 LibretroDroid.destroy()
@@ -550,19 +565,64 @@ class GLRetroView(
         private fun pause() =
             catchExceptions {
                 isEmulationReady = false
+                closePerfHintSession()
                 onPause()
                 LibretroDroid.pause()
             }
+    }
+
+    private fun applyGLThreadPriority() {
+        runCatching {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        }.onFailure {
+            Thread.currentThread().priority = (Thread.NORM_PRIORITY + 1).coerceAtMost(Thread.MAX_PRIORITY)
+        }
+    }
+
+    private fun ensurePerfHintSession() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val tid = Process.myTid()
+        if (perfHintSession != null && perfHintThreadId == tid) return
+        if (perfHintAttempted && perfHintThreadId == tid) return
+        perfHintAttempted = true
+        perfHintThreadId = tid
+        runCatching {
+            val mgr = context.getSystemService(PerformanceHintManager::class.java) ?: return
+            perfHintSession = mgr.createHintSession(intArrayOf(tid), TARGET_FRAME_DURATION_NS)
+        }.onFailure {
+            Log.w(TAG_LOG, "Unable to create ADPF PerformanceHintManager session", it)
+        }
+    }
+
+    private fun reportPerfHintDuration(workNanos: Long) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val session = perfHintSession as? PerformanceHintManager.Session ?: return
+        val clamped = workNanos.coerceIn(MIN_REPORT_WORK_NS, MAX_REPORT_WORK_NS)
+        runCatching {
+            session.reportActualWorkDuration(clamped)
+        }
+    }
+
+    private fun closePerfHintSession() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val session = perfHintSession as? PerformanceHintManager.Session
+            perfHintSession = null
+            perfHintAttempted = false
+            perfHintThreadId = -1
+            runCatching { session?.close() }
+        }
     }
 
     inner class Renderer : GLSurfaceView.Renderer {
         override fun onDrawFrame(gl: GL10) =
             catchExceptions {
                 if (isEmulationReady && !emulationHeld) {
+                    ensurePerfHintSession()
+                    val stepStart = System.nanoTime()
                     LibretroDroid.step(this@GLRetroView)
-                    lifecycle?.coroutineScope?.launch {
-                        retroGLEventsSubject.emit(GLRetroEvents.FrameRendered)
-                    }
+                    val stepWorkNs = System.nanoTime() - stepStart
+                    reportPerfHintDuration(stepWorkNs)
+                    retroGLEventsSubject.tryEmit(GLRetroEvents.FrameRendered)
                 }
             }
 
@@ -571,7 +631,7 @@ class GLRetroView(
             width: Int,
             height: Int,
         ) = catchExceptions {
-            Thread.currentThread().priority = (Thread.NORM_PRIORITY + 1).coerceAtMost(Thread.MAX_PRIORITY)
+            applyGLThreadPriority()
             LibretroDroid.onSurfaceChanged(width, height)
         }
 
@@ -579,11 +639,9 @@ class GLRetroView(
             gl: GL10,
             config: EGLConfig,
         ) = catchExceptions {
-            Thread.currentThread().priority = (Thread.NORM_PRIORITY + 1).coerceAtMost(Thread.MAX_PRIORITY)
+            applyGLThreadPriority()
             initializeCore()
-            lifecycle?.coroutineScope?.launch {
-                retroGLEventsSubject.emit(GLRetroEvents.SurfaceCreated)
-            }
+            retroGLEventsSubject.tryEmit(GLRetroEvents.SurfaceCreated)
         }
     }
 
@@ -853,5 +911,9 @@ class GLRetroView(
         const val FAST_FORWARD_AUDIO_MUTE = LibretroDroid.FAST_FORWARD_AUDIO_MUTE
 
         private val TOUCH_EVENT_OUTSIDE = PointF(-10f, 10f)
+
+        private const val TARGET_FRAME_DURATION_NS = 16_666_667L
+        private const val MIN_REPORT_WORK_NS = 100_000L
+        private const val MAX_REPORT_WORK_NS = 100_000_000L
     }
 }

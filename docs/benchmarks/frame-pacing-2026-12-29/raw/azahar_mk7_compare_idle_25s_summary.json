@@ -1,0 +1,55 @@
+{
+  "label": "azahar_mk7_compare_idle_25s",
+  "pkg": "org.azahar_emu.azahar",
+  "pid": "30814",
+  "layer": "bebe4b7 SurfaceView[org.azahar_emu.azahar/org.citra.citra_emu.activities.EmulationActivity](BLAST)#7000",
+  "duration_req_s": 25.0,
+  "active_s": 26.12,
+  "tap_interval_s": 0.0,
+  "frames": 1171,
+  "ring_overflows": 1,
+  "fps": 44.84,
+  "low1_mean_fps": 42.96,
+  "low1_p99_fps": 44.77,
+  "ft_mean_ms": 22.3,
+  "ft_stddev_ms": 0.46,
+  "ft_p50_ms": 22.302,
+  "ft_p95_ms": 22.313,
+  "ft_p99_ms": 22.338,
+  "ft_p999_ms": 22.377,
+  "ft_max_ms": 33.5,
+  "pct_16ms_slot": 0.0,
+  "pct_11ms_slot": 0.1,
+  "pct_22ms_slot": 99.8,
+  "pct_33ms_slot": 0.1,
+  "pct_jumps_gt_8ms": 0.3,
+  "stutters_gt_50ms": 0,
+  "stutters_gt_100ms": 0,
+  "stutters_gt_250ms": 0,
+  "refresh_ns_hist": {
+    "16666667": 59
+  },
+  "refresh_ns_flips": 0,
+  "sf_mode_changes": 0,
+  "sf_to_60hz": 0,
+  "sf_to_90hz": 0,
+  "sound_empty_events": 0,
+  "fpssync_lines": [],
+  "cpu_pct_1c": 184.5,
+  "big_max_c": 49.0,
+  "g3d_max_c": 43.0,
+  "top_deltas_ms": [
+    [
+      22,
+      1169
+    ],
+    [
+      11,
+      1
+    ],
+    [
+      34,
+      1
+    ]
+  ]
+}

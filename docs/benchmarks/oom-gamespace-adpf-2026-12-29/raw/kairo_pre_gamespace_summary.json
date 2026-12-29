@@ -1,0 +1,119 @@
+{
+  "label": "kairo_pre_gamespace",
+  "pkg": "io.github.shahrukhmaniyar.arcadune.debug",
+  "pid": "31586",
+  "died_early": false,
+  "duration_s": 0.0,
+  "samples": 42,
+  "layer": "889a352 SurfaceView[io.github.shahrukhmaniyar.arcadune.debug/com.swordfish.lemuroid.app.mobile.feature.game.GameActivity](BLAST)#7823",
+  "sf_metrics": {
+    "frames": 5576,
+    "active_s": 82.18,
+    "ring_overflows": 1,
+    "fps": 67.84,
+    "low1_mean_fps": 41.99,
+    "low1_p99_fps": 44.72,
+    "dt_p50_ms": 11.15,
+    "dt_p95_ms": 22.32,
+    "dt_p99_ms": 22.36,
+    "dt_max_ms": 66.9,
+    "gpu_ready_p50_ms": 0.69,
+    "gpu_ready_p95_ms": 1.1,
+    "queue_lat_p50_ms": 19.48,
+    "refresh_ns_hist": {
+      "11111111": 143
+    },
+    "sf_mode_switches": 0
+  },
+  "gamespace": {
+    "list": "org.azahar_emu.azahar=2",
+    "ax_gaming_start": "0",
+    "ax_gaming_end": null,
+    "top_app_shares": {
+      "1024": 42
+    },
+    "top_app_uclamp": {
+      "5.00": 24,
+      "30.00": 18
+    },
+    "foreground_shares": {
+      "1024": 42
+    },
+    "proc_cpuset": "/top-app"
+  },
+  "a55_p0_mhz": {
+    "avg": 1670.1,
+    "min": 1344,
+    "max": 2002,
+    "scaling_min_set": [
+      1344
+    ],
+    "scaling_max_set": [
+      2002
+    ],
+    "tis_pct": {}
+  },
+  "a78_p6_mhz": {
+    "avg": 2060.4,
+    "min": 1344,
+    "max": 2400,
+    "scaling_min_set": [
+      1344
+    ],
+    "scaling_max_set": [
+      2400
+    ],
+    "tis_pct": {}
+  },
+  "cpu_summary": {
+    "total_cpu_ms": 0,
+    "total_cpu_pct_1c": 0.0,
+    "a55_ms": 0,
+    "a78_ms": 0,
+    "a55_share_pct": 0.0,
+    "a78_share_pct": 0.0
+  },
+  "audio_underruns": 3,
+  "thermals_power": {
+    "big_start_c": 52.0,
+    "big_end_c": null,
+    "big_max_c": 63.0,
+    "g3d_start_c": 50.0,
+    "g3d_end_c": null,
+    "g3d_max_c": 57.0,
+    "bat_start_c": 29.1,
+    "bat_end_c": null,
+    "thermal_status_end": null,
+    "cool_end": null,
+    "bat_pre": {
+      "Charge counter": 3200000,
+      "status": 3,
+      "level": 63,
+      "voltage": 3805,
+      "temperature": 291
+    },
+    "bat_post": {
+      "Charge counter": 3170000,
+      "status": 3,
+      "level": 63,
+      "voltage": 3868,
+      "temperature": 288
+    },
+    "charge_delta_uah": -30000,
+    "est_avg_power_w_coarse": null
+  },
+  "mem_end": null,
+  "sys_services": [
+    "surfaceflinger:548:/system-background",
+    "system_server:1044:/foreground",
+    "logd:489:/system-background",
+    "lmkd:491:/system-background",
+    "storaged:964:/system-background",
+    "audioserver:1120:/foreground",
+    "android.hardware.composer.hwc3-service.slsi:550:/system-background",
+    "android.hardware.audio.service:1115:/foreground",
+    "com.android.bluetooth:12256:/foreground",
+    "io.chaldeaprjkt.gamespace:3205:/foreground"
+  ],
+  "top_threads": []
+}
