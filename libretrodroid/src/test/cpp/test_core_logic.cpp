@@ -111,15 +111,20 @@ KAIRO_TEST(video_layout_scale_mode_fill_covers_viewport) {
     const auto& verts = layout.getForegroundVertices();
     const auto& tex = layout.getTextureCoordinates();
 
-    // Foreground quad fills entire [-1, 1] viewport
+    // VideoLayout::SCALE_MODE_FILL preserves aspect ratio by scaling vertices beyond [-1, 1]
+    // so OpenGL clips symmetrically while texture coordinates remain full [0, 1].
+    const double expectedScaleY = (2400.0 / 1080.0) / (4.0 / 3.0); // 1.666667
     ASSERT_NEAR(-1.0, verts[0], 0.001);
     ASSERT_NEAR(1.0, verts[4], 0.001);
-    ASSERT_NEAR(-1.0, verts[1], 0.001);
-    ASSERT_NEAR(1.0, verts[3], 0.001);
-    // Aspect ratio cropped symmetrically along V (2400/1080 = 2.222 > 1.333)
-    ASSERT_TRUE(tex[1] > 0.0F);
-    ASSERT_TRUE(tex[3] < 1.0F);
-    ASSERT_NEAR(tex[1], 1.0F - tex[3], 0.001);
+    ASSERT_NEAR(expectedScaleY, verts[1], 0.001);
+    ASSERT_NEAR(-expectedScaleY, verts[3], 0.001);
+    // Symmetric around origin and covers entire [-1, 1] viewport height
+    ASSERT_NEAR(verts[1], -verts[3], 0.001);
+    ASSERT_TRUE(verts[1] > 1.0F && verts[3] < -1.0F);
+    // Full [0, 1] UVs preserved
+    ASSERT_NEAR(0.0, tex[0], 0.001);
+    ASSERT_NEAR(0.0, tex[1], 0.001);
+    ASSERT_NEAR(1.0, tex[3], 0.001);
 }
 
 KAIRO_TEST(utils_read_file_as_bytes_fd_reads_once_and_rejects_invalid_fd) {
