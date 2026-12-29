@@ -18,27 +18,29 @@
 #ifndef LIBRETRODROID_INPUT_H
 #define LIBRETRODROID_INPUT_H
 
+#include <array>
 #include <atomic>
 #include <cstdint>
-#include <unordered_set>
-#include <array>
 
 namespace libretrodroid {
 
 class Input {
 
 private:
-    struct GamePadState {
-        std::unordered_set<int> pressedKeys;
+    static constexpr unsigned int MAX_PORTS = 4;
 
-        int dpadXAxis = 0;
-        int dpadYAxis = 0;
-        float joypadLeftXAxis = 0;
-        float joypadLeftYAxis = 0;
-        float joypadRightXAxis = 0;
-        float joypadRightYAxis = 0;
-        float pointerScreenXAxis = -1;
-        float pointerScreenYAxis = -1;
+    struct GamePadState {
+        // Lock-free bitmask covering all libretro joypad IDs (0..15) and diagonal IDs (50..53).
+        std::atomic<uint64_t> pressedKeysMask { 0 };
+
+        std::atomic<int> dpadXAxis { 0 };
+        std::atomic<int> dpadYAxis { 0 };
+        std::atomic<float> joypadLeftXAxis { 0.0f };
+        std::atomic<float> joypadLeftYAxis { 0.0f };
+        std::atomic<float> joypadRightXAxis { 0.0f };
+        std::atomic<float> joypadRightYAxis { 0.0f };
+        std::atomic<float> pointerScreenXAxis { -1.0f };
+        std::atomic<float> pointerScreenYAxis { -1.0f };
     };
 
 public:
@@ -79,7 +81,7 @@ private:
     std::atomic<bool> lightGunTouching { false };
     std::atomic<int64_t> lightGunPressedAtMs { INT64_MIN / 2 };
 
-    GamePadState pads[4];
+    GamePadState pads[MAX_PORTS];
 };
 
 }

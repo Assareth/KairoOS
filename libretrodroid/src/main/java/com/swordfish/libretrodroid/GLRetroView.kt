@@ -81,7 +81,13 @@ class GLRetroView(
     }
 
     var shader: ShaderConfig by Delegates.observable(data.shader) { _, _, value ->
-        LibretroDroid.setShaderConfig(buildShader(value))
+        if (Thread.currentThread().name.startsWith("GLThread")) {
+            LibretroDroid.setShaderConfig(buildShader(value))
+        } else {
+            queueEvent {
+                LibretroDroid.setShaderConfig(buildShader(value))
+            }
+        }
     }
 
     var viewport: RectF by Delegates.observable(RectF(0f, 0f, 1f, 1f)) { _, _, value ->
@@ -95,7 +101,13 @@ class GLRetroView(
     }
 
     var viewportAlignment: ViewportAlignment by Delegates.observable(ViewportAlignment.CENTER) { _, _, value ->
-        LibretroDroid.setViewportAlignment(value.value)
+        if (Thread.currentThread().name.startsWith("GLThread")) {
+            LibretroDroid.setViewportAlignment(value.value)
+        } else {
+            queueEvent {
+                LibretroDroid.setViewportAlignment(value.value)
+            }
+        }
     }
 
     /** While true the game stands still (no frames run), for example while a question is on screen. */

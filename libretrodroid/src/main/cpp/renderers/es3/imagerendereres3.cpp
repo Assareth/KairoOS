@@ -27,8 +27,9 @@ ImageRendererES3::ImageRendererES3() {
 }
 
 void ImageRendererES3::onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) {
+    const void* uploadData = data;
     if (pixelFormat == RETRO_PIXEL_FORMAT_0RGB1555) {
-        convertDataFrom0RGB1555(data, width, height, pitch);
+        uploadData = convertDataFrom0RGB1555(data, width, height, pitch);
     }
 
     if (lastFrameSize.first != width || lastFrameSize.second != height || isDirty) {
@@ -40,7 +41,7 @@ void ImageRendererES3::onNewFrame(const void *data, unsigned width, unsigned hei
     glPixelStorei(GL_UNPACK_ALIGNMENT, bytesPerPixel);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, pitch / bytesPerPixel);
 
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, glFormat, glType, data);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, glFormat, glType, uploadData);
 
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 
@@ -113,14 +114,28 @@ void ImageRendererES3::setPixelFormat(int pixelFormat) {
     }
 }
 
-void ImageRendererES3::convertDataFrom0RGB1555(const void *data, unsigned int width, unsigned int height, size_t pitch) const {
-    auto castData = (uint16_t*) data;
-
-    for (int i = 0; i < height * pitch / bytesPerPixel; ++i) {
-        castData[i] = ((0x1Fu) & castData[i])
-            | (((0x1Fu << 5) & castData[i]) << 1)
-            | (((0x1Fu << 10) & castData[i]) << 1);
+const void* ImageRendererES3::convertDataFrom0RGB1555(const void *data, unsigned int width, unsigned int height, size_t pitch) {
+    (void)width;
+    const size_t totalBytes = pitch * height;
+    if (data == nullptr || totalBytes < 2 || bytesPerPixel == 0) {
+        return data;
     }
+    if (conversionScratch_.size() < totalBytes) {
+        conversionScratch_.resize(totalBytes);
+    }
+    const auto* src = static_cast<const uint16_t*>(data);
+    auto* dst = reinterpret_cast<uint16_t*>(conversionScratch_.data());
+    const size_t count = totalBytes / bytesPerPixel;
+
+    for (size_t i = 0; i < count; ++i) {
+        const uint16_t px = src[i];
+        dst[i] = static_cast<uint16_t>(
+            ((0x1Fu) & px)
+            | (((0x1Fu << 5) & px) << 1)
+            | (((0x1Fu << 10) & px) << 1)
+        );
+    }
+    return dst;
 }
 
 void ImageRendererES3::updateRenderedResolution(unsigned int width, unsigned int height) {}

@@ -184,6 +184,8 @@ void Environment::prepareForCoreReload() {
     hw_context_reset = nullptr;
     hw_context_destroy = nullptr;
     retro_disk_control_callback = nullptr;
+    hasDiskControl_ = false;
+    diskControlCallback_ = {};
     hasDiskControlExt_ = false;
     diskControlExtCallback_ = {};
 
@@ -221,7 +223,10 @@ void Environment::deinitialize() {
     systemDirectory = std::string();
     language = RETRO_LANGUAGE_ENGLISH;
 
-    variables.clear();
+    {
+        std::lock_guard<std::mutex> lock(variablesMutex_);
+        variables.clear();
+    }
     controllers.clear();
     hardcoreActive_ = false;
     hardcoreLibraryName_.clear();
@@ -230,6 +235,7 @@ void Environment::deinitialize() {
 }
 
 void Environment::updateVariable(const std::string& key, const std::string& value) {
+    std::lock_guard<std::mutex> lock(variablesMutex_);
     auto current = variables[key];
     current.key = key;
 
@@ -241,6 +247,7 @@ void Environment::updateVariable(const std::string& key, const std::string& valu
 }
 
 bool Environment::environment_handle_set_variables(const struct retro_variable* received) {
+    std::lock_guard<std::mutex> lock(variablesMutex_);
     unsigned count = 0;
     while (received[count].key != nullptr) {
         LOGD("Received variable %s: %s", received[count].key, received[count].value);
@@ -379,6 +386,7 @@ bool Environment::environment_handle_get_variable(struct retro_variable* request
     }
     std::string key(requested->key);
     LOGD("Variable requested %s", key.c_str());
+    std::lock_guard<std::mutex> lock(variablesMutex_);
     auto foundVariable = variables.find(key);
 
     if (foundVariable == variables.end()) {
@@ -666,7 +674,17 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
 
         case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {
             LOGD("Called RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE");
-            retro_disk_control_callback = static_cast<struct retro_disk_control_callback*>(data);
+            if (data == nullptr) {
+                hasDiskControl_ = false;
+                if (!hasDiskControlExt_) {
+                    retro_disk_control_callback = nullptr;
+                }
+                return true;
+            }
+            diskControlCallback_ = *static_cast<const struct retro_disk_control_callback*>(data);
+            hasDiskControl_ = true;
+            hasDiskControlExt_ = false;
+            retro_disk_control_callback = &diskControlCallback_;
             return true;
         }
 
@@ -674,11 +692,14 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
             LOGD("Called RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE");
             if (data == nullptr) {
                 hasDiskControlExt_ = false;
-                retro_disk_control_callback = nullptr;
+                if (!hasDiskControl_) {
+                    retro_disk_control_callback = nullptr;
+                }
                 return true;
             }
             diskControlExtCallback_ = *static_cast<const struct retro_disk_control_ext_callback*>(data);
             hasDiskControlExt_ = true;
+            hasDiskControl_ = false;
             retro_disk_control_callback =
                 reinterpret_cast<struct retro_disk_control_callback*>(&diskControlExtCallback_);
             return true;
@@ -858,13 +879,16 @@ float Environment::getGameGeometryAspectRatio() const {
 const std::vector<struct Variable> Environment::getVariables() const {
     std::vector<struct Variable> result;
 
-    std::for_each(
-        variables.begin(),
-        variables.end(),
-        [&](std::pair<std::string, struct Variable> item) {
-            result.push_back(item.second);
-        }
-    );
+    {
+        std::lock_guard<std::mutex> lock(variablesMutex_);
+        std::for_each(
+            variables.begin(),
+            variables.end(),
+            [&](std::pair<std::string, struct Variable> item) {
+                result.push_back(item.second);
+            }
+        );
+    }
 
     std::sort(
         result.begin(),

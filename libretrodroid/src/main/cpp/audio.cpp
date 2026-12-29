@@ -34,7 +34,36 @@ Audio::Audio(int32_t sampleRate, double refreshRate, bool preferLowLatencyAudio)
     initializeStream();
 }
 
+Audio::~Audio() {
+    closing_.store(true, std::memory_order_release);
+    startRequested.store(false, std::memory_order_release);
+    // Stop and close the stream synchronously BEFORE latencyTuner/fifoBuffer/scratch buffers are torn down.
+    if (stream != nullptr) {
+        stream->stop();
+        stream->close();
+        stream.reset();
+    }
+    std::lock_guard<std::mutex> lock(writeMutex_);
+    latencyTuner.reset();
+    fifoBuffer.reset();
+    temporaryAudioBuffer.reset();
+    streamRateScratchBuffer.reset();
+}
+
 bool Audio::initializeStream() {
+    if (closing_.load(std::memory_order_acquire)) {
+        return false;
+    }
+    bool expected = false;
+    if (!streamRebuilding_.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
+        return false;
+    }
+
+    struct RebuildGuard {
+        std::atomic<bool>& flag;
+        ~RebuildGuard() { flag.store(false, std::memory_order_release); }
+    } guard { streamRebuilding_ };
+
     LOGI("Using low latency stream: %d", audioLatencySettings->useLowLatencyStream);
 
     int32_t audioBufferSize = computeAudioBufferSize();
@@ -57,26 +86,44 @@ bool Audio::initializeStream() {
         builder.setPerformanceMode(oboe::PerformanceMode::LowLatency);
     }
 
-    oboe::Result result = builder.openManagedStream(stream);
-    if (result == oboe::Result::OK) {
-        baseConversionFactor = (double) inputSampleRate / stream->getSampleRate();
+    // Ensure previous stream (if any) is stopped/closed before swapping fifoBuffer/buffers.
+    if (stream != nullptr) {
+        stream->stop();
+        stream->close();
+        stream.reset();
+    }
+
+    oboe::ManagedStream newStream = nullptr;
+    oboe::Result result = builder.openManagedStream(newStream);
+    if (result == oboe::Result::OK && newStream != nullptr) {
+        const int32_t newSampleRate = newStream->getSampleRate();
+        baseConversionFactor = (double) inputSampleRate / newSampleRate;
         nominalBufferSamples = std::max<int32_t>(audioBufferSize, 256);
         baseBufferSamples = nominalBufferSamples;
         playedFrames = 0;
         lastGrowthFrame = 0;
         lastRaiseFrame = -1;
         smoothedFill = -1.0;
-        streamSampleRate = stream->getSampleRate();
+        streamSampleRate = newSampleRate;
         refilling = false;
         trimPending = false;
         maxTempStereoFrames = std::max<int32_t>(nominalBufferSamples * 8, 16384);
         int32_t fifoCapacitySamples = std::max<int32_t>(nominalBufferSamples * 24, 65536);
-        fifoBuffer = std::make_unique<oboe::FifoBuffer>(2, fifoCapacitySamples);
-        temporaryAudioBuffer = std::make_unique<int16_t[]>(maxTempStereoFrames * 2);
-        streamRateScratchBuffer = std::make_unique<int16_t[]>(maxTempStereoFrames * 2);
-        wsolaStretcher.configure(stream->getSampleRate());
+
+        auto newFifo = std::make_unique<oboe::FifoBuffer>(2, fifoCapacitySamples);
+        auto newTemp = std::make_unique<int16_t[]>(maxTempStereoFrames * 2);
+        auto newScratch = std::make_unique<int16_t[]>(maxTempStereoFrames * 2);
+
+        {
+            std::lock_guard<std::mutex> lock(writeMutex_);
+            fifoBuffer = std::move(newFifo);
+            temporaryAudioBuffer = std::move(newTemp);
+            streamRateScratchBuffer = std::move(newScratch);
+        }
+
+        wsolaStretcher.configure(newSampleRate);
         streamResampler.configure(baseConversionFactor);
-        LOGI("Sound converted from %d Hz to %d Hz by Arcadune", inputSampleRate, stream->getSampleRate());
+        LOGI("Sound converted from %d Hz to %d Hz by Arcadune", inputSampleRate, newSampleRate);
         smoothingCoefficient = static_cast<float>(std::exp(-2.0 * M_PI * SMOOTHING_CUTOFF_HZ / inputSampleRate));
         configureHighPass(inputSampleRate);
         configureCapacitor(inputSampleRate);
@@ -89,12 +136,15 @@ bool Audio::initializeStream() {
         ffCurrR = 0.0f;
         ffResamplePhase = 0.0;
         wasFastForwarding = false;
-        latencyTuner = std::make_unique<oboe::LatencyTuner>(*stream);
+        latencyTuner = std::make_unique<oboe::LatencyTuner>(*newStream);
+        stream = std::move(newStream);
         return true;
     } else {
         LOGE("Failed to create stream. Error: %s", oboe::convertToText(result));
-        stream = nullptr;
-        latencyTuner = nullptr;
+        std::lock_guard<std::mutex> lock(writeMutex_);
+        stream.reset();
+        latencyTuner.reset();
+        fifoBuffer.reset();
         return false;
     }
 }
@@ -120,32 +170,33 @@ double Audio::computeMaximumLatency() const {
 }
 
 void Audio::start() {
-    startRequested = true;
-    if (stream == nullptr)
+    startRequested.store(true, std::memory_order_release);
+    if (closing_.load(std::memory_order_acquire) || stream == nullptr)
         return;
 
-    // Android can cut the stream off while the game is paused (the sound route changed: headphones or Bluetooth
-    // connected, or a screen recorder started). Oboe only reports that for a running stream, so a paused one stayed
-    // dead and every start after it failed: the game was silent until it was opened again. Open a new one instead.
-    // Seen on a Galaxy A50s: start returned ErrorDisconnected once, ErrorIllegalArgument (the service had stopped
-    // the stream) another time, so any failed start gets a new stream.
     oboe::Result result = stream->requestStart();
     if (result != oboe::Result::OK || stream->getState() == oboe::StreamState::Disconnected) {
         LOGI("Sound stream could not start (%s), opening a new one", oboe::convertToText(result));
-        stream->close();
-        if (initializeStream() && stream != nullptr) {
+        if (initializeStream() && stream != nullptr && startRequested.load(std::memory_order_acquire)) {
             stream->requestStart();
         }
     }
 }
 
 void Audio::stop() {
-    startRequested = false;
+    startRequested.store(false, std::memory_order_release);
     if (stream != nullptr)
         stream->requestStop();
 }
 
 void Audio::write(const int16_t *data, size_t frames) {
+    if (data == nullptr || frames == 0 || closing_.load(std::memory_order_acquire)) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(writeMutex_);
+    if (!fifoBuffer) {
+        return;
+    }
     fifoBuffer->write(data, frames * 2);
 }
 
@@ -653,12 +704,11 @@ void Audio::onErrorAfterClose(oboe::AudioStream* oldStream, oboe::Result result)
     AudioStreamErrorCallback::onErrorAfterClose(oldStream, result);
     LOGI("Stream error in oboe::onErrorAfterClose %s", oboe::convertToText(result));
 
-    if (result != oboe::Result::ErrorDisconnected)
+    if (closing_.load(std::memory_order_acquire) || result != oboe::Result::ErrorDisconnected)
         return;
 
-    initializeStream();
-    if (startRequested) {
-        start();
+    if (initializeStream() && startRequested.load(std::memory_order_acquire) && stream != nullptr) {
+        stream->requestStart();
     }
 }
 

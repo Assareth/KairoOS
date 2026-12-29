@@ -20,6 +20,7 @@
 
 #include <array>
 #include <atomic>
+#include <mutex>
 #include <unistd.h>
 #include <oboe/Oboe.h>
 #include <oboe/FifoBuffer.h>
@@ -63,7 +64,7 @@ private:
 
 public:
     Audio(int32_t sampleRate, double refreshRate, bool preferLowLatencyAudio);
-    ~Audio() override = default;
+    ~Audio() override;
 
     void start();
     void stop();
@@ -189,10 +190,16 @@ private:
     int64_t lastGrowthFrame = 0;
     int32_t maxTempStereoFrames = 0;
 
-    oboe::ManagedStream stream = nullptr;
-    std::unique_ptr<oboe::LatencyTuner> latencyTuner = nullptr;
+    std::mutex writeMutex_;
+    std::atomic<bool> closing_ { false };
+    std::atomic<bool> streamRebuilding_ { false };
 
-    bool startRequested = false;
+    std::unique_ptr<oboe::LatencyTuner> latencyTuner = nullptr;
+    // Must stay declared LAST (and explicitly closed in ~Audio()) so onAudioReady() stops before
+    // latencyTuner, fifoBuffer, and scratch buffers are destroyed.
+    oboe::ManagedStream stream = nullptr;
+
+    std::atomic<bool> startRequested { false };
     int32_t inputSampleRate;
     double contentRefreshRate = 60.0;
 

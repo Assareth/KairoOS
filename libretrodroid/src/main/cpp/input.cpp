@@ -246,38 +246,47 @@ int Input::convertAndroidToLibretroKey(int keyCode) const {
 }
 
 void Input::onKeyEvent(unsigned int port, int action, int keyCode) {
-    int retroKeyCode = convertAndroidToLibretroKey(keyCode);
-    if (retroKeyCode == UNKNOWN_KEY) {
+    if (port >= MAX_PORTS) {
         return;
     }
 
+    int retroKeyCode = convertAndroidToLibretroKey(keyCode);
+    if (retroKeyCode < 0 || retroKeyCode >= 64) {
+        return;
+    }
+
+    const uint64_t bit = uint64_t{1} << static_cast<unsigned int>(retroKeyCode);
     if (action == AKEY_EVENT_ACTION_DOWN) {
-        pads[port].pressedKeys.insert(retroKeyCode);
+        pads[port].pressedKeysMask.fetch_or(bit, std::memory_order_release);
     } else if (action == AKEY_EVENT_ACTION_UP) {
-        pads[port].pressedKeys.erase(retroKeyCode);
+        pads[port].pressedKeysMask.fetch_and(~bit, std::memory_order_release);
     }
 }
 
 void Input::onMotionEvent(int port, int motionSource, float xAxis, float yAxis) {
+    if (port < 0 || static_cast<unsigned int>(port) >= MAX_PORTS) {
+        return;
+    }
+
     switch (motionSource) {
         case Input::MOTION_SOURCE_DPAD:
-            pads[port].dpadXAxis = (int) round(xAxis);
-            pads[port].dpadYAxis = (int) round(yAxis);
+            pads[port].dpadXAxis.store(static_cast<int>(round(xAxis)), std::memory_order_relaxed);
+            pads[port].dpadYAxis.store(static_cast<int>(round(yAxis)), std::memory_order_relaxed);
             break;
 
         case Input::MOTION_SOURCE_ANALOG_LEFT:
-            pads[port].joypadLeftXAxis = xAxis;
-            pads[port].joypadLeftYAxis = yAxis;
+            pads[port].joypadLeftXAxis.store(xAxis, std::memory_order_relaxed);
+            pads[port].joypadLeftYAxis.store(yAxis, std::memory_order_relaxed);
             break;
 
         case Input::MOTION_SOURCE_ANALOG_RIGHT:
-            pads[port].joypadRightXAxis = xAxis;
-            pads[port].joypadRightYAxis = yAxis;
+            pads[port].joypadRightXAxis.store(xAxis, std::memory_order_relaxed);
+            pads[port].joypadRightYAxis.store(yAxis, std::memory_order_relaxed);
             break;
 
         case Input::MOTION_SOURCE_POINTER: {
-            pads[port].pointerScreenXAxis = xAxis;
-            pads[port].pointerScreenYAxis = yAxis;
+            pads[port].pointerScreenXAxis.store(xAxis, std::memory_order_relaxed);
+            pads[port].pointerScreenYAxis.store(yAxis, std::memory_order_relaxed);
 
             // The touch screen also aims the light gun (only the first finger reaches here).
             const bool touching = xAxis >= 0.0F && xAxis <= 1.0F && yAxis >= 0.0F && yAxis <= 1.0F;
@@ -297,15 +306,15 @@ void Input::onMotionEvent(int port, int motionSource, float xAxis, float yAxis) 
 
 void Input::clearAll() {
     for (auto &pad : pads) {
-        pad.pressedKeys.clear();
-        pad.dpadXAxis = 0;
-        pad.dpadYAxis = 0;
-        pad.joypadLeftXAxis = 0.0f;
-        pad.joypadLeftYAxis = 0.0f;
-        pad.joypadRightXAxis = 0.0f;
-        pad.joypadRightYAxis = 0.0f;
-        pad.pointerScreenXAxis = -1.0f;
-        pad.pointerScreenYAxis = -1.0f;
+        pad.pressedKeysMask.store(0, std::memory_order_release);
+        pad.dpadXAxis.store(0, std::memory_order_relaxed);
+        pad.dpadYAxis.store(0, std::memory_order_relaxed);
+        pad.joypadLeftXAxis.store(0.0f, std::memory_order_relaxed);
+        pad.joypadLeftYAxis.store(0.0f, std::memory_order_relaxed);
+        pad.joypadRightXAxis.store(0.0f, std::memory_order_relaxed);
+        pad.joypadRightYAxis.store(0.0f, std::memory_order_relaxed);
+        pad.pointerScreenXAxis.store(-1.0f, std::memory_order_relaxed);
+        pad.pointerScreenYAxis.store(-1.0f, std::memory_order_relaxed);
     }
     lightGunAimX.store(-1.0F);
     lightGunAimY.store(-1.0F);
@@ -319,7 +328,11 @@ bool Input::anyPressed(unsigned int port, unsigned int id, T &... args) const {
 }
 
 bool Input::anyPressed(unsigned int port, unsigned int id) const {
-    return pads[port].pressedKeys.count(id) > 0;
+    if (port >= MAX_PORTS || id >= 64) {
+        return false;
+    }
+    const uint64_t bit = uint64_t{1} << id;
+    return (pads[port].pressedKeysMask.load(std::memory_order_acquire) & bit) != 0;
 }
 
 } //namespace libretrodroid

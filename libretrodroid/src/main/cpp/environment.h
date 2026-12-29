@@ -28,6 +28,7 @@
 #include <unordered_map>
 #include <array>
 #include <memory>
+#include <mutex>
 
 #include "libretro.h"
 #include "log.h"
@@ -148,6 +149,8 @@ private:
     retro_hw_context_reset_t hw_context_reset = nullptr;
     retro_hw_context_reset_t hw_context_destroy = nullptr;
     struct retro_disk_control_callback *retro_disk_control_callback = nullptr;
+    bool hasDiskControl_ = false;
+    struct retro_disk_control_callback diskControlCallback_ {};
     bool hasDiskControlExt_ = false;
     struct retro_disk_control_ext_callback diskControlExtCallback_ {};
 
@@ -184,6 +187,7 @@ private:
 
     std::array<libretrodroid::RumbleState, 4> rumbleStates;
 
+    mutable std::mutex variablesMutex_;
     std::unordered_map<std::string, struct Variable> variables;
     bool dirtyVariables = false;
 

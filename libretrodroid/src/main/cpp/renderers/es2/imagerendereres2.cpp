@@ -17,6 +17,7 @@
 
 #include "imagerendereres2.h"
 #include "../../libretro-common/include/libretro.h"
+#include <cstring>
 
 namespace libretrodroid {
 
@@ -30,10 +31,11 @@ void ImageRendererES2::onNewFrame(const void *data, unsigned width, unsigned hei
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, bytesPerPixel);
 
+    const void* uploadData = data;
     if (pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888) {
-        convertDataFromRGB8888(data, pitch * height);
+        uploadData = convertDataFromRGB8888(data, pitch * height);
     } else if (pixelFormat == RETRO_PIXEL_FORMAT_0RGB1555) {
-        convertDataFrom0RGB1555(data, width, height, pitch);
+        uploadData = convertDataFrom0RGB1555(data, width, height, pitch);
     }
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, linear ? GL_LINEAR : GL_NEAREST);
@@ -47,11 +49,11 @@ void ImageRendererES2::onNewFrame(const void *data, unsigned width, unsigned hei
 
     // If the given texture has the correct size we just upload it.
     if (bytesPerPixel * width == pitch) {
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, glFormat, glType, data);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, glFormat, glType, uploadData);
     } else {
         // Here we are forced to take the long and slow way to upload the padded texture.
-        for (int i = 0; i < height; i++) {
-            auto row = (char*) data + (pitch) * i;
+        for (unsigned int i = 0; i < height; i++) {
+            auto row = static_cast<const char*>(uploadData) + (pitch) * i;
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, i, width, 1, glFormat, glType, row);
         }
     }
@@ -61,15 +63,27 @@ void ImageRendererES2::onNewFrame(const void *data, unsigned width, unsigned hei
     Renderer::onNewFrame(data, width, height, pitch);
 }
 
-void ImageRendererES2::convertDataFromRGB8888(const void *data, size_t size) {
-    char* pixelData = (char*) data;
-
-    for (int i = 0; i < size - 4; i += 4) {
-        auto currentRed = pixelData[i + 0];
-        auto currentBlue = pixelData[i + 2];
-        pixelData[i + 0] = currentBlue;
-        pixelData[i + 2] = currentRed;
+const void* ImageRendererES2::convertDataFromRGB8888(const void *data, size_t size) {
+    if (data == nullptr || size < 4) {
+        return data;
     }
+    if (conversionScratch_.size() < size) {
+        conversionScratch_.resize(size);
+    }
+    const auto* src = static_cast<const uint8_t*>(data);
+    uint8_t* dst = conversionScratch_.data();
+
+    size_t i = 0;
+    for (; i + 3 < size; i += 4) {
+        dst[i + 0] = src[i + 2];
+        dst[i + 1] = src[i + 1];
+        dst[i + 2] = src[i + 0];
+        dst[i + 3] = src[i + 3];
+    }
+    if (i < size) {
+        std::memcpy(dst + i, src + i, size - i);
+    }
+    return dst;
 }
 
 uintptr_t ImageRendererES2::getTexture() {
@@ -102,14 +116,28 @@ void ImageRendererES2::setPixelFormat(int pixelFormat) {
     }
 }
 
-void ImageRendererES2::convertDataFrom0RGB1555(const void *data, unsigned int width, unsigned int height, size_t pitch) const {
-    auto castData = (uint16_t*) data;
-
-    for (int i = 0; i < height * pitch / bytesPerPixel; ++i) {
-         castData[i] = ((0x1Fu) & castData[i])
-            | (((0x1Fu << 5) & castData[i]) << 1)
-            | (((0x1Fu << 10) & castData[i]) << 1);
+const void* ImageRendererES2::convertDataFrom0RGB1555(const void *data, unsigned int width, unsigned int height, size_t pitch) {
+    (void)width;
+    const size_t totalBytes = pitch * height;
+    if (data == nullptr || totalBytes < 2 || bytesPerPixel == 0) {
+        return data;
     }
+    if (conversionScratch_.size() < totalBytes) {
+        conversionScratch_.resize(totalBytes);
+    }
+    const auto* src = static_cast<const uint16_t*>(data);
+    auto* dst = reinterpret_cast<uint16_t*>(conversionScratch_.data());
+    const size_t count = totalBytes / bytesPerPixel;
+
+    for (size_t i = 0; i < count; ++i) {
+        const uint16_t px = src[i];
+        dst[i] = static_cast<uint16_t>(
+            ((0x1Fu) & px)
+            | (((0x1Fu << 5) & px) << 1)
+            | (((0x1Fu << 10) & px) << 1)
+        );
+    }
+    return dst;
 }
 
 void ImageRendererES2::updateRenderedResolution(unsigned int width, unsigned int height) {}

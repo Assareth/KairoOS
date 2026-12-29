@@ -9,6 +9,9 @@
 #include <unistd.h>
 #include <vector>
 
+#include <android/input.h>
+#include <android/keycodes.h>
+#include "input.h"
 #include "perftracker.h"
 #include "utils/utils.h"
 #include "../../main/cpp/vfs/vfs.h"
@@ -178,6 +181,26 @@ KAIRO_TEST(vfs_virtual_handles_have_independent_offsets_and_close_once) {
     ASSERT_EQ(0, VFS::close(h1));
     ASSERT_EQ(0, VFS::close(h2));
     VFS::getInstance().deinitialize();
+}
+
+KAIRO_TEST(input_bounds_checks_port_and_tracks_bitmask) {
+    Input input;
+    // Invalid ports must be silently ignored (no OOB write).
+    input.onKeyEvent(4, AKEY_EVENT_ACTION_DOWN, AKEYCODE_BUTTON_A);
+    input.onKeyEvent(99, AKEY_EVENT_ACTION_DOWN, AKEYCODE_BUTTON_B);
+    input.onMotionEvent(4, Input::MOTION_SOURCE_ANALOG_LEFT, 1.0F, 1.0F);
+    input.onMotionEvent(-1, Input::MOTION_SOURCE_DPAD, 1.0F, 0.0F);
+
+    // Valid port 0 presses and releases cleanly via lock-free bitmask.
+    input.onKeyEvent(0, AKEY_EVENT_ACTION_DOWN, AKEYCODE_BUTTON_A);
+    ASSERT_EQ(static_cast<int16_t>(1), input.getInputState(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A));
+    input.onKeyEvent(0, AKEY_EVENT_ACTION_UP, AKEYCODE_BUTTON_A);
+    ASSERT_EQ(static_cast<int16_t>(0), input.getInputState(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A));
+
+    input.onKeyEvent(3, AKEY_EVENT_ACTION_DOWN, AKEYCODE_BUTTON_START);
+    ASSERT_EQ(static_cast<int16_t>(1), input.getInputState(3, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START));
+    input.clearAll();
+    ASSERT_EQ(static_cast<int16_t>(0), input.getInputState(3, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START));
 }
 
 int main() {

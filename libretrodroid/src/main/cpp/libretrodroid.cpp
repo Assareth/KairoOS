@@ -365,6 +365,7 @@ void LibretroDroid::onMotionEvent(
     float yAxis
 ) {
     LOGD("Received motion event: %d %.2f, %.2f", source, xAxis, yAxis);
+    std::lock_guard<std::mutex> lock(coreLock);
     if (input) {
         input->onMotionEvent(port, source, xAxis, yAxis);
     }
@@ -372,6 +373,7 @@ void LibretroDroid::onMotionEvent(
 
 void LibretroDroid::onTouchEvent(float xAxis, float yAxis) {
     LOGD("Received touch event: %.2f, %.2f", xAxis, yAxis);
+    std::lock_guard<std::mutex> lock(coreLock);
     if (input && video) {
         auto [x, y] = video->getLayout().getRelativePosition(xAxis, yAxis);
         input->onMotionEvent(0, Input::MOTION_SOURCE_POINTER, x, y);
@@ -380,6 +382,7 @@ void LibretroDroid::onTouchEvent(float xAxis, float yAxis) {
 
 void LibretroDroid::onKeyEvent(unsigned int port, int action, int keyCode) {
     LOGD("Received key event with action (%d) and keycode (%d)", action, keyCode);
+    std::lock_guard<std::mutex> lock(coreLock);
     if (input) {
         input->onKeyEvent(port, action, keyCode);
     }
@@ -709,20 +712,28 @@ void LibretroDroid::destroy() {
 
 void LibretroDroid::resume() {
     LOGD("Performing libretrodroid resume");
+    std::lock_guard<std::mutex> lock(coreLock);
 
     input = std::make_unique<Input>();
 
-    fpsSync->reset();
+    if (fpsSync) {
+        fpsSync->reset();
+    }
     resetSoundPacingLocked();
     perfTracker_.resetWindow();
-    audio->start();
+    if (audio) {
+        audio->start();
+    }
     refreshAspectRatio();
 }
 
 void LibretroDroid::pause() {
     LOGD("Performing libretrodroid pause");
+    std::lock_guard<std::mutex> lock(coreLock);
     perfTracker_.resetWindow();
-    audio->stop();
+    if (audio) {
+        audio->stop();
+    }
 
     input = nullptr;
 }
@@ -910,6 +921,7 @@ void LibretroDroid::setAudioEnabled(bool enabled) {
 }
 
 void LibretroDroid::setShaderConfig(ShaderManager::Config shaderConfig) {
+    std::lock_guard<std::mutex> lock(coreLock);
     fragmentShaderConfig = std::move(shaderConfig);
     if (video) {
         video->updateShaderType(fragmentShaderConfig);

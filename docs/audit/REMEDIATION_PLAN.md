@@ -10,6 +10,7 @@
 |---|---|---|---|---|
 | **G01** | `Completato (automatico)` | `checkpoint-fix-g01-test-bench-harness` | JVM `276/276` (`lemuroid-app`: 81, `retrograde-app-shared`: 101, `retrograde-util`: 7, `lemuroid-touchinput`: 87); Python `3/3` (`test_kairo_bench.py`); `bash -n kairo-smoke-test.sh`; C++ test suite compilata+linkata NDK `arm64-v8a` e `armeabi-v7a` (no `libstdc++-dev` su host) | `pending-device` (`SM-A336B` offline) |
 | **G02** | `Completato (automatico)` | `checkpoint-fix-g02-fdsan-vfs-sram` | NDK C++ `arm64-v8a` + `armeabi-v7a` compile+link OK (`utils.cpp`, `vfs.cpp`, `test_core_logic.cpp`); `retrodeck-gradle :libretrodroid:assembleDebug :lemuroid-app:testFreeDynamicDebugUnitTest` = `BUILD SUCCESSFUL` (`81/81` test) | `pending-device` (verifica `fdsan` API 35 su `SM-A336B`) |
+| **G03** | `Completato (automatico)` | `checkpoint-fix-g03-audio-concurrency-core` | NDK C++ `arm64-v8a` + `armeabi-v7a` compile+link & syntax OK (`audio`, `input`, `environment`, `libretrodroid`, `imagerendereres2/3`, `test_core_logic.cpp`); `retrodeck-gradle :libretrodroid:assembleDebug :libretrodroid:testDebugUnitTest` = `BUILD SUCCESSFUL` | `pending-device` (BT/cuffie + stilo DS + multi-disco) |
 
 ---
 
