@@ -99,7 +99,9 @@ public:
         const std::string& language
     );
     void resume();
-    void step();
+    // Returns pure active emulation+render duration in nanoseconds (excluding fpsSync->wait() sleep).
+    int64_t step();
+    int64_t getTargetFrameDurationNanos() const;
     void pause();
     void destroy();
 

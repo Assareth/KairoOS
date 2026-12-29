@@ -23,36 +23,68 @@
 namespace libretrodroid {
 
 unsigned FPSSync::advanceFrames() {
-    if (useVSync) return advanceVSyncFrames();
+    return advanceFramesAt(std::chrono::steady_clock::now());
+}
 
-    if (lastFrame == MIN_TIME) {
-        start();
+bool FPSSync::isOverloaded() const {
+    if (!hasWorkSample_) {
+        return false;
+    }
+    const double budgetNs = static_cast<double>(useVSync ? screenInterval.count() : sampleInterval.count());
+    return emaWorkNs_ >= budgetNs * OVERLOAD_EMA_RATIO || consecutiveSlowSteps_ >= 2;
+}
+
+void FPSSync::recordWorkDuration(Duration workDuration) {
+    const double workNs = static_cast<double>(std::max<long long>(0, workDuration.count()));
+    if (!hasWorkSample_) {
+        emaWorkNs_ = workNs;
+        hasWorkSample_ = true;
+    } else {
+        emaWorkNs_ = emaWorkNs_ * 0.8 + workNs * 0.2;
     }
 
-    auto now = std::chrono::steady_clock::now();
+    const double budgetNs = static_cast<double>(useVSync ? screenInterval.count() : sampleInterval.count());
+    if (workNs >= budgetNs * 0.85) {
+        if (consecutiveSlowSteps_ < 1000) {
+            ++consecutiveSlowSteps_;
+        }
+    } else {
+        consecutiveSlowSteps_ = 0;
+    }
+}
+
+unsigned FPSSync::advanceFramesAt(TimePoint now) {
+    if (useVSync) return advanceVSyncFrames(now);
+
+    if (lastFrame == MIN_TIME) {
+        start(now);
+    }
+
     if (now - lastFrame > RESYNC_AFTER) {
         // Far behind: a pause or the app in the background, not a stall. Start counting again from now.
         lastFrame = now;
     }
-    // Frames that are due but above the catch-up limit stay due (lastFrame only moves by what runs now), so they
-    // are made up over the next steps instead of being dropped with their sound.
+
+    if (isOverloaded()) {
+        // Sustained core overload: never run multi-frame catch-up batches (which amplify 22ms frames
+        // into 44/66/88ms freezes). Re-anchor to now for graceful, smooth slowdown.
+        if (now > lastFrame) {
+            lastFrame = now;
+        } else {
+            lastFrame = lastFrame + sampleInterval;
+        }
+        return 1;
+    }
+
     long long frames = std::clamp<long long>((now - lastFrame) / sampleInterval, 1, MAX_CATCH_UP_FRAMES);
     lastFrame = lastFrame + sampleInterval * frames;
 
-    return frames;
+    return static_cast<unsigned>(frames);
 }
 
-// With vsync the game runs one frame per screen refresh. When the phone misses refreshes (it was busy for a moment),
-// those frames used to be lost, and with them their sound: the audio buffer ran dry and the sound crackled. Now the
-// missed frames are run on the following refreshes instead, up to MAX_CATCH_UP_FRAMES at a time. A long gap (a
-// pause, the app in the background) starts the count again rather than racing to catch up.
-unsigned FPSSync::advanceVSyncFrames() {
-    auto now = std::chrono::steady_clock::now();
-
-    // Some phones (120 Hz screens that switch rate by themselves) tell the app 60 Hz but then draw at 120 Hz: one
-    // frame a refresh ran the game twice as fast, with its sound overflowing. When the refreshes come much faster
-    // than the screen rate the game was started with, the game is timed by the clock instead, as on a 90 or 120 Hz
-    // screen. Coming slower (a busy phone) is handled by the catch-up below, so only too fast switches.
+// With vsync the game runs one frame per screen refresh. Lightweight cores recover brief OS stalls
+// up to MAX_CATCH_UP_FRAMES (2); overloaded cores slow down smoothly at 1 frame/step instead of spiraling.
+unsigned FPSSync::advanceVSyncFrames(TimePoint now) {
     if (windowStart == MIN_TIME) {
         windowStart = now;
         windowFrames = 0;
@@ -71,6 +103,11 @@ unsigned FPSSync::advanceVSyncFrames() {
     }
 
     if (nextVSync == MIN_TIME || now - nextVSync > RESYNC_AFTER || nextVSync - now > RESYNC_AFTER) {
+        nextVSync = now + screenInterval;
+        return 1;
+    }
+
+    if (isOverloaded()) {
         nextVSync = now + screenInterval;
         return 1;
     }
@@ -97,9 +134,9 @@ FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate) {
     reset();
 }
 
-void FPSSync::start() {
+void FPSSync::start(TimePoint now) {
     LOGI("Starting game with fps %f on a screen with refresh rate %f. Using vsync: %d", contentRefreshRate, screenRefreshRate, useVSync);
-    lastFrame = std::chrono::steady_clock::now();
+    lastFrame = now;
 }
 
 void FPSSync::reset() {
@@ -107,6 +144,9 @@ void FPSSync::reset() {
     nextVSync = MIN_TIME;
     windowStart = MIN_TIME;
     windowFrames = 0;
+    emaWorkNs_ = 0.0;
+    hasWorkSample_ = false;
+    consecutiveSlowSteps_ = 0;
 }
 
 // With vsync the core runs at the screen's rate, not its own: a GBA game (59.73 fps) on a 60 Hz screen makes

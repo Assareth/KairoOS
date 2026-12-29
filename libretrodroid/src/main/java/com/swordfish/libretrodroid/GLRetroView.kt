@@ -41,6 +41,10 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -113,6 +117,13 @@ class GLRetroView(
     /** While true the game stands still (no frames run), for example while a question is on screen. */
     @Volatile
     var emulationHeld: Boolean = false
+        set(value) {
+            val previous = field
+            field = value
+            if (value && !previous) {
+                closePerfHintSession()
+            }
+        }
 
     /**
      * A sound filter for cores that play their system's raw output: one of the AUDIO_FILTER_ values.
@@ -181,17 +192,28 @@ class GLRetroView(
     private var isAborted = false
     private val isDestroyed = AtomicBoolean(false)
 
+    private val surfaceCreatedState = MutableStateFlow(false)
     private val retroGLEventsSubject =
         MutableSharedFlow<GLRetroEvents>(
-            replay = 1,
+            replay = 0,
             extraBufferCapacity = 1,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
 
+    private val perfHintLock = Any()
+
     @Volatile
     private var perfHintSession: Any? = null
+
+    @Volatile
     private var perfHintAttempted = false
+
+    @Volatile
     private var perfHintThreadId = -1
+
+    @Volatile
+    private var perfHintTargetNs = DEFAULT_TARGET_FRAME_DURATION_NS
+    private var perfHintTargetCheckCounter = 0
     private val retroGLIssuesErrors = MutableSharedFlow<Int>(1)
 
     private val rumbleEventsSubject = MutableSharedFlow<RumbleEvent>()
@@ -277,6 +299,7 @@ class GLRetroView(
             return
         }
         isEmulationReady = false
+        surfaceCreatedState.value = false
         closePerfHintSession()
         closeUndetachedVirtualFiles()
         try {
@@ -440,7 +463,10 @@ class GLRetroView(
         }
 
     fun getGLRetroEvents(): Flow<GLRetroEvents> {
-        return retroGLEventsSubject
+        return merge(
+            surfaceCreatedState.filter { it }.map { GLRetroEvents.SurfaceCreated },
+            retroGLEventsSubject,
+        )
     }
 
     fun getGLRetroErrors(): Flow<Int> {
@@ -596,34 +622,73 @@ class GLRetroView(
     private fun ensurePerfHintSession() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val tid = Process.myTid()
-        if (perfHintSession != null && perfHintThreadId == tid) return
-        if (perfHintAttempted && perfHintThreadId == tid) return
-        perfHintAttempted = true
-        perfHintThreadId = tid
-        runCatching {
-            val mgr = context.getSystemService(PerformanceHintManager::class.java) ?: return
-            perfHintSession = mgr.createHintSession(intArrayOf(tid), TARGET_FRAME_DURATION_NS)
-        }.onFailure {
-            Log.w(TAG_LOG, "Unable to create ADPF PerformanceHintManager session", it)
+        val targetNs = computeAdpfTargetFromCore()
+        synchronized(perfHintLock) {
+            if (perfHintSession != null && perfHintThreadId == tid) {
+                if (++perfHintTargetCheckCounter >= TARGET_REFRESH_CHECK_INTERVAL) {
+                    perfHintTargetCheckCounter = 0
+                    if (targetNs != perfHintTargetNs) {
+                        val session = perfHintSession as? PerformanceHintManager.Session
+                        runCatching { session?.updateTargetWorkDuration(targetNs) }
+                        perfHintTargetNs = targetNs
+                    }
+                }
+                return
+            }
+            if (perfHintAttempted && perfHintThreadId == tid) return
+            // Close any previous session (e.g. if GLThread was recreated with a new tid).
+            (perfHintSession as? PerformanceHintManager.Session)?.let { stale ->
+                runCatching { stale.close() }
+            }
+            perfHintSession = null
+            perfHintAttempted = true
+            perfHintThreadId = tid
+            perfHintTargetNs = targetNs
+            perfHintTargetCheckCounter = 0
+            runCatching {
+                val mgr = context.getSystemService(PerformanceHintManager::class.java)
+                if (mgr == null) {
+                    Log.i(TAG_LOG, "ADPF PerformanceHintManager unavailable on this device")
+                    return
+                }
+                val created = mgr.createHintSession(intArrayOf(tid), targetNs)
+                perfHintSession = created
+                Log.i(
+                    TAG_LOG,
+                    "ADPF createHintSession tid=$tid targetNs=$targetNs active=${created != null}",
+                )
+            }.onFailure {
+                Log.w(TAG_LOG, "Unable to create ADPF PerformanceHintManager session", it)
+            }
         }
+    }
+
+    private fun computeAdpfTargetFromCore(): Long {
+        val raw = runCatching { LibretroDroid.getTargetFrameDurationNanos() }.getOrDefault(0L)
+        return if (raw > 0L) raw.coerceIn(MIN_TARGET_FRAME_DURATION_NS, MAX_TARGET_FRAME_DURATION_NS) else DEFAULT_TARGET_FRAME_DURATION_NS
     }
 
     private fun reportPerfHintDuration(workNanos: Long) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val session = perfHintSession as? PerformanceHintManager.Session ?: return
         val clamped = workNanos.coerceIn(MIN_REPORT_WORK_NS, MAX_REPORT_WORK_NS)
-        runCatching {
-            session.reportActualWorkDuration(clamped)
+        synchronized(perfHintLock) {
+            val session = perfHintSession as? PerformanceHintManager.Session ?: return
+            runCatching {
+                session.reportActualWorkDuration(clamped)
+            }
         }
     }
 
     private fun closePerfHintSession() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val session = perfHintSession as? PerformanceHintManager.Session
-            perfHintSession = null
-            perfHintAttempted = false
-            perfHintThreadId = -1
-            runCatching { session?.close() }
+            synchronized(perfHintLock) {
+                val session = perfHintSession as? PerformanceHintManager.Session
+                perfHintSession = null
+                perfHintAttempted = false
+                perfHintThreadId = -1
+                perfHintTargetCheckCounter = 0
+                runCatching { session?.close() }
+            }
         }
     }
 
@@ -632,10 +697,11 @@ class GLRetroView(
             catchExceptions {
                 if (isEmulationReady && !emulationHeld) {
                     ensurePerfHintSession()
-                    val stepStart = System.nanoTime()
-                    LibretroDroid.step(this@GLRetroView)
-                    val stepWorkNs = System.nanoTime() - stepStart
-                    reportPerfHintDuration(stepWorkNs)
+                    // Native step() returns pure core+render active duration (excluding fpsSync->wait() sleep).
+                    val activeWorkNs = LibretroDroid.step(this@GLRetroView)
+                    if (activeWorkNs > 0L) {
+                        reportPerfHintDuration(activeWorkNs)
+                    }
                     retroGLEventsSubject.tryEmit(GLRetroEvents.FrameRendered)
                 }
             }
@@ -655,6 +721,7 @@ class GLRetroView(
         ) = catchExceptions {
             applyGLThreadPriority()
             initializeCore()
+            surfaceCreatedState.value = true
             retroGLEventsSubject.tryEmit(GLRetroEvents.SurfaceCreated)
         }
     }
@@ -943,8 +1010,21 @@ class GLRetroView(
 
         private val TOUCH_EVENT_OUTSIDE = PointF(-10f, 10f)
 
-        private const val TARGET_FRAME_DURATION_NS = 16_666_667L
+        private const val DEFAULT_TARGET_FRAME_DURATION_NS = 16_666_667L
+        private const val MIN_TARGET_FRAME_DURATION_NS = 1_000_000L
+        private const val MAX_TARGET_FRAME_DURATION_NS = 100_000_000L
+        private const val TARGET_REFRESH_CHECK_INTERVAL = 30
         private const val MIN_REPORT_WORK_NS = 100_000L
         private const val MAX_REPORT_WORK_NS = 100_000_000L
+
+        internal fun computeAdpfTargetDurationNanos(
+            contentFps: Double,
+            frameSpeed: Int,
+        ): Long {
+            val fps = if (contentFps > 0.0 && contentFps.isFinite()) contentFps else 60.0
+            val speed = frameSpeed.coerceAtLeast(1).toDouble()
+            return Math.round(1_000_000_000.0 / (fps * speed))
+                .coerceIn(MIN_TARGET_FRAME_DURATION_NS, MAX_TARGET_FRAME_DURATION_NS)
+        }
     }
 }

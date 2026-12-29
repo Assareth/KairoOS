@@ -109,7 +109,11 @@ public class LibretroDroid {
     public static native void pause();
     public static native void destroy();
 
-    public static native void step(GLRetroView retroView);
+    /** Steps emulation and returns active work duration in nanoseconds (excluding fpsSync wait sleep). */
+    public static native long step(GLRetroView retroView);
+
+    /** Returns dynamic target frame duration in nanoseconds based on core content FPS and frameSpeed. */
+    public static native long getTargetFrameDurationNanos();
 
     public static native void reset();
 

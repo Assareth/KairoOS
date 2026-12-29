@@ -18,6 +18,7 @@ add_executable(libretrodroid_core_tests
     test_core_logic.cpp
     "${CPP_SRC_DIR}/videolayout.cpp"
     "${CPP_SRC_DIR}/input.cpp"
+    "${CPP_SRC_DIR}/fpssync.cpp"
     "${CPP_SRC_DIR}/utils/rect.cpp"
     "${CPP_SRC_DIR}/utils/utils.cpp"
     "${CPP_SRC_DIR}/vfs/vfs.cpp"

@@ -738,7 +738,15 @@ void LibretroDroid::pause() {
     input = nullptr;
 }
 
-void LibretroDroid::step() {
+int64_t LibretroDroid::getTargetFrameDurationNanos() const {
+    const double fps = contentFps > 0.0 ? contentFps : 60.0;
+    const double speed = static_cast<double>(std::max(1u, frameSpeed));
+    const double effectiveFps = fps * speed;
+    const long long targetNs = std::llround(1e9 / effectiveFps);
+    return std::clamp<long long>(targetNs, 1'000'000LL, 100'000'000LL);
+}
+
+int64_t LibretroDroid::step() {
     const bool trackPerf = perfTracker_.isEnabled();
     const CorePerfTracker::TimePoint stepStart =
         trackPerf ? CorePerfTracker::Clock::now() : CorePerfTracker::TimePoint {};
@@ -746,7 +754,7 @@ void LibretroDroid::step() {
     std::lock_guard<std::mutex> lock(coreLock);
 
     if (!core || !gameLoaded) {
-        return;
+        return 0;
     }
 
     if (Achievements::getInstance().consumeExternalSdkResetRequestLocked()) {
@@ -758,24 +766,17 @@ void LibretroDroid::step() {
     unsigned frames = 1;
     if (fpsSync) {
         unsigned requestedFrames = fpsSync->advanceFrames();
-
-        // A short stall is made up by running the missed frames now (only the last one is drawn), so their sound
-        // is not lost. FPSSync hands out at most a few per step and keeps the rest for the next steps.
         frames = std::min(requestedFrames, FPSSync::MAX_CATCH_UP_FRAMES);
     }
 
-    // A game paced by its sound (see updateSoundPacingLocked) is counted in the frames FPSSync hands out, not in
-    // clock time, so the jitter of the screen's refreshes does not reach it. Each step the game falls behind by the
-    // frames that are due, and each run moves it ahead by the frames it covers (2 for a game drawing at 30 fps). A run
-    // is due once the game is half a frame behind: a 30 fps game then runs exactly every other refresh, showing each
-    // picture twice, as on the console.
     const bool soundPacing = soundPaced && frameSpeed == 1 && contentSampleRate > 0 && contentFps > 0;
     if (soundPacing) {
         soundAheadFrames = std::max(soundAheadFrames - frames, -MAX_FRAMES_BEHIND);
     }
 
-    const CorePerfTracker::TimePoint workStart =
-        trackPerf ? CorePerfTracker::Clock::now() : CorePerfTracker::TimePoint {};
+    // Always measure active core+render work (excluding fpsSync->wait() sleep) for FPSSync overload
+    // detection and ADPF PerformanceHintManager reporting.
+    const CorePerfTracker::TimePoint workStart = CorePerfTracker::Clock::now();
     unsigned int executedCoreRuns = 0;
 
     const size_t totalRuns = frames * frameSpeed;
@@ -809,8 +810,14 @@ void LibretroDroid::step() {
     }
     pictureDrawnThisStep = false;
 
+    const CorePerfTracker::TimePoint workEnd = CorePerfTracker::Clock::now();
+    const auto workDuration = std::chrono::duration_cast<Duration>(workEnd - workStart);
+
+    if (fpsSync) {
+        fpsSync->recordWorkDuration(workDuration);
+    }
+
     if (trackPerf) {
-        const CorePerfTracker::TimePoint workEnd = CorePerfTracker::Clock::now();
         perfTracker_.recordStep(
             stepStart,
             workStart,
@@ -875,6 +882,8 @@ void LibretroDroid::step() {
 
         video->updateRotation(Environment::getInstance().getScreenRotation());
     }
+
+    return std::max<int64_t>(0, workDuration.count());
 }
 
 float LibretroDroid::getAspectRatio() {

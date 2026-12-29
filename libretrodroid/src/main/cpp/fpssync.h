@@ -34,6 +34,8 @@ public:
 
     void reset();
     unsigned advanceFrames();
+    unsigned advanceFramesAt(TimePoint now);
+    void recordWorkDuration(Duration workDuration);
     void wait();
     double getTimeStretchFactor();
     // The real screen rate once vsync was found to run too fast (see advanceVSyncFrames), once; 0 otherwise.
@@ -41,12 +43,15 @@ public:
     bool isUsingVSync() const { return useVSync; }
     double getScreenRefreshRate() const { return screenRefreshRate; }
 
-    // How many frames one step may run to make up for a stall, in both timing modes.
-    static constexpr unsigned MAX_CATCH_UP_FRAMES = 4;
+    // Transient catch-up cap for lightweight cores after brief OS stalls (capped at 2, not 4, to avoid bursts).
+    static constexpr unsigned MAX_CATCH_UP_FRAMES = 2;
+    // Skip multi-frame catch-up once core+render EMA exceeds this share of the frame budget.
+    static constexpr double OVERLOAD_EMA_RATIO = 0.45;
 private:
     // Further behind than this is a pause, not a stall: timing starts again instead of catching up.
     const Duration RESYNC_AFTER = std::chrono::milliseconds(250);
-    unsigned advanceVSyncFrames();
+    unsigned advanceVSyncFrames(TimePoint now);
+    bool isOverloaded() const;
 
     double screenRefreshRate;
     double contentRefreshRate;
@@ -56,10 +61,13 @@ private:
     static constexpr double HANDHELD_REFRESH_RATE = 59.7275;
 
     const TimePoint MIN_TIME = TimePoint::min();
-    void start();
+    void start(TimePoint now);
 
     TimePoint lastFrame = MIN_TIME;
     TimePoint nextVSync = MIN_TIME;
+    double emaWorkNs_ = 0.0;
+    bool hasWorkSample_ = false;
+    unsigned consecutiveSlowSteps_ = 0;
 
     // The real refresh rate, measured over MEASURE_FRAMES refreshes in vsync mode (see advanceVSyncFrames).
     static constexpr unsigned MEASURE_FRAMES = 120;

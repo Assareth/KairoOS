@@ -11,6 +11,7 @@
 
 #include <android/input.h>
 #include <android/keycodes.h>
+#include "fpssync.h"
 #include "input.h"
 #include "perftracker.h"
 #include "utils/utils.h"
@@ -201,6 +202,57 @@ KAIRO_TEST(input_bounds_checks_port_and_tracks_bitmask) {
     ASSERT_EQ(static_cast<int16_t>(1), input.getInputState(3, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START));
     input.clearAll();
     ASSERT_EQ(static_cast<int16_t>(0), input.getInputState(3, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START));
+}
+
+KAIRO_TEST(fps_sync_prevents_catchup_spiral_under_sustained_overload_clock_mode) {
+    FPSSync sync(60.0, 90.0);
+    ASSERT_FALSE(sync.isUsingVSync());
+
+    TimePoint now = TimePoint{} + std::chrono::seconds(1);
+    const Duration frameRun = std::chrono::milliseconds(22);
+
+    // Simulate 20 steps of 22ms work on a 16.67ms budget: must NEVER request >1 catch-up frame!
+    for (int i = 0; i < 20; ++i) {
+        const unsigned frames = sync.advanceFramesAt(now);
+        if (i >= 2) {
+            ASSERT_EQ(1u, frames);
+        } else {
+            ASSERT_TRUE(frames <= FPSSync::MAX_CATCH_UP_FRAMES);
+        }
+        sync.recordWorkDuration(frameRun);
+        now += frameRun;
+    }
+}
+
+KAIRO_TEST(fps_sync_prevents_catchup_spiral_under_sustained_overload_vsync_mode) {
+    FPSSync sync(60.0, 60.0);
+    ASSERT_TRUE(sync.isUsingVSync());
+
+    TimePoint now = TimePoint{} + std::chrono::seconds(1);
+    const Duration frameRun = std::chrono::milliseconds(18);
+
+    for (int i = 0; i < 20; ++i) {
+        const unsigned frames = sync.advanceFramesAt(now);
+        if (i >= 2) {
+            ASSERT_EQ(1u, frames);
+        }
+        sync.recordWorkDuration(frameRun);
+        now += frameRun;
+    }
+}
+
+KAIRO_TEST(fps_sync_allows_bounded_transient_catchup_for_light_core) {
+    FPSSync sync(60.0, 90.0);
+    TimePoint now = TimePoint{} + std::chrono::seconds(1);
+    ASSERT_EQ(1u, sync.advanceFramesAt(now));
+    sync.recordWorkDuration(std::chrono::milliseconds(3));
+    now += std::chrono::milliseconds(16);
+    ASSERT_EQ(1u, sync.advanceFramesAt(now));
+    sync.recordWorkDuration(std::chrono::milliseconds(3));
+
+    // Single 55ms OS preemption stall on a 3ms core: bounded catch-up = 2 (never 4).
+    now += std::chrono::milliseconds(55);
+    ASSERT_EQ(2u, sync.advanceFramesAt(now));
 }
 
 int main() {
