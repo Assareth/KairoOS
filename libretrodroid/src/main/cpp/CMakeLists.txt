@@ -98,6 +98,7 @@ add_library(libretrodroid SHARED
         resamplers/wsolastretcher.cpp
         fpssync.h
         fpssync.cpp
+        perftracker.h
         environment.h
         environment.cpp
         input.h

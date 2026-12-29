@@ -111,6 +111,7 @@ void LibretroDroid::resetGlobalVariables() {
     rumble = nullptr;
     gameLoaded = false;
     sramLoadFailedSizeMismatch_ = false;
+    perfTracker_.resetWindow();
     coreSoFilePath_.clear();
     loadedGameMode_ = LoadedGameMode::NONE;
     loadedGamePath_.clear();
@@ -700,6 +701,7 @@ void LibretroDroid::destroy() {
     rumble = nullptr;
     fpsSync = nullptr;
     audio = nullptr;
+    perfTracker_.resetWindow();
 
     Environment::getInstance().deinitialize();
     VFS::getInstance().deinitialize();
@@ -712,18 +714,24 @@ void LibretroDroid::resume() {
 
     fpsSync->reset();
     resetSoundPacingLocked();
+    perfTracker_.resetWindow();
     audio->start();
     refreshAspectRatio();
 }
 
 void LibretroDroid::pause() {
     LOGD("Performing libretrodroid pause");
+    perfTracker_.resetWindow();
     audio->stop();
 
     input = nullptr;
 }
 
 void LibretroDroid::step() {
+    const bool trackPerf = perfTracker_.isEnabled();
+    const CorePerfTracker::TimePoint stepStart =
+        trackPerf ? CorePerfTracker::Clock::now() : CorePerfTracker::TimePoint {};
+
     std::lock_guard<std::mutex> lock(coreLock);
 
     if (!core || !gameLoaded) {
@@ -755,6 +763,10 @@ void LibretroDroid::step() {
         soundAheadFrames = std::max(soundAheadFrames - frames, -MAX_FRAMES_BEHIND);
     }
 
+    const CorePerfTracker::TimePoint workStart =
+        trackPerf ? CorePerfTracker::Clock::now() : CorePerfTracker::TimePoint {};
+    unsigned int executedCoreRuns = 0;
+
     const size_t totalRuns = frames * frameSpeed;
     for (size_t i = 0; i < totalRuns; i++) {
         if (soundPacing && soundAheadFrames > -0.5) break;
@@ -764,6 +776,7 @@ void LibretroDroid::step() {
         // Fast-forward: only the last frame of the batch is drawn, the others are run and thrown away.
         skipVideoFrame = (i + 1 < totalRuns);
         core->retro_run();
+        executedCoreRuns++;
         Achievements::getInstance().stepFrame(Environment::getInstance().getMemoryMap());
 
         long long runSound = soundFramesProduced.load() - soundBefore;
@@ -784,6 +797,23 @@ void LibretroDroid::step() {
         video->renderFrame(true);
     }
     pictureDrawnThisStep = false;
+
+    if (trackPerf) {
+        const CorePerfTracker::TimePoint workEnd = CorePerfTracker::Clock::now();
+        perfTracker_.recordStep(
+            stepStart,
+            workStart,
+            workEnd,
+            executedCoreRuns,
+            contentFps,
+            framesPerRun,
+            soundPacing,
+            frameSpeed,
+            audio ? audio->getDropoutCount() : 0,
+            fpsSync ? fpsSync->getScreenRefreshRate() : static_cast<double>(screenRefreshRate),
+            fpsSync ? fpsSync->isUsingVSync() : false
+        );
+    }
 
     if (fpsSync) {
         fpsSync->wait();
@@ -893,6 +923,9 @@ void LibretroDroid::handleVideoRefresh(
     size_t pitch
 ) {
     if (video && !skipVideoFrame) {
+        if (data != nullptr) {
+            perfTracker_.recordVideoFrame();
+        }
         video->onNewFrame(data, width, height, pitch);
 
         if (video->rendersInVideoCallback()) {
@@ -1338,6 +1371,14 @@ void LibretroDroid::setAudioFilter(int mode) {
 
 int LibretroDroid::getAudioDropoutCount() {
     return audio ? audio->getDropoutCount() : 0;
+}
+
+void LibretroDroid::setPerfMetricsEnabled(bool enabled) {
+    perfTracker_.setEnabled(enabled);
+}
+
+CorePerfSnapshot LibretroDroid::getPerfMetricsSnapshot(bool includeHistory) const {
+    return perfTracker_.getSnapshot(includeHistory);
 }
 
 void LibretroDroid::setAspectRatioOverride(float ratio) {

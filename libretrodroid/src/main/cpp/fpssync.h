@@ -38,6 +38,8 @@ public:
     double getTimeStretchFactor();
     // The real screen rate once vsync was found to run too fast (see advanceVSyncFrames), once; 0 otherwise.
     double consumeMeasuredScreenRate();
+    bool isUsingVSync() const { return useVSync; }
+    double getScreenRefreshRate() const { return screenRefreshRate; }
 
     // How many frames one step may run to make up for a stall, in both timing modes.
     static constexpr unsigned MAX_CATCH_UP_FRAMES = 4;

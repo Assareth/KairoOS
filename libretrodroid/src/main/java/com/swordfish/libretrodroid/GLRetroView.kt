@@ -57,6 +57,17 @@ class GLRetroView(
     /** How many times the sound ran dry since the game started: it climbs fast when the phone cannot keep up. */
     fun getAudioDropoutCount(): Int = LibretroDroid.getAudioDropoutCount()
 
+    /** Enables or disables lightweight native core performance tracking. */
+    fun setPerfMetricsEnabled(enabled: Boolean) {
+        LibretroDroid.setPerfMetricsEnabled(enabled)
+    }
+
+    /** Reads the latest native core performance snapshot without allocating. */
+    fun readPerfMetrics(
+        outValues: FloatArray,
+        outHistory: FloatArray? = null,
+    ): Boolean = LibretroDroid.getPerfMetrics(outValues, outHistory)
+
     var frameSpeed: Int by Delegates.observable(1) { _, _, value ->
         LibretroDroid.setFrameSpeed(value)
     }

@@ -38,6 +38,7 @@
 #include "video.h"
 #include "renderers/renderer.h"
 #include "fpssync.h"
+#include "perftracker.h"
 #include "input.h"
 #include "rumble.h"
 #include "shadermanager.h"
@@ -144,6 +145,8 @@ public:
     void setAspectRatioOverride(float ratio);
     void setAudioFilter(int mode);
     int getAudioDropoutCount();
+    void setPerfMetricsEnabled(bool enabled);
+    CorePerfSnapshot getPerfMetricsSnapshot(bool includeHistory) const;
     void setScreenRegions(const std::vector<VideoLayout::ScreenRegion>& regions);
     void setImmersiveBackgroundVisible(bool visible);
 
@@ -258,6 +261,7 @@ private:
     std::unordered_map<unsigned int, unsigned int> controllerTypes_;
 
     std::mutex coreLock;
+    CorePerfTracker perfTracker_;
 
     std::unique_ptr<Core> core;
     std::unique_ptr<Audio> audio;

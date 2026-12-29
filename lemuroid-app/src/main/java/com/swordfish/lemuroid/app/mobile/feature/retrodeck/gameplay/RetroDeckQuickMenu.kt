@@ -419,6 +419,27 @@ fun RetroDeckQuickMenu(
                             }
                         }
 
+                        QuickSectionHeader("Contatore FPS (Core · stile Steam Deck)")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            PerfOverlayMode.entries.forEach { mode ->
+                                EditorChip(
+                                    label = mode.label,
+                                    selected = config.perfOverlayMode == mode,
+                                    accent = palette.accent,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { gameplay.setPerfOverlayMode(mode, activeTier) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Misura FPS del core, velocità e frame time (escluso SurfaceFlinger)",
+                            color = palette.textMuted,
+                            fontSize = 10.sp,
+                        )
+
                         if (gameplay.isDualScreen) {
                             QuickSectionHeader("Dynamic Dual Screen — Nintendo DS / 3DS")
                             Row(

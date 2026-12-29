@@ -29,7 +29,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,13 +43,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.ControllerDisconnectedPauseOverlay
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.CorePerfMetrics
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.DsLayoutMode
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.GameplayHudBannerPill
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.GameplayOverlayMode
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.MiniScreenAnchor
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.NormRect
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.PerfOverlayMode
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckDualScreenEngine
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckGameplayCanvasOverlay
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckMiniScreenEditor
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckMultiTouchRouter
+import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckPerfOverlay
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckQuickMenu
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckTouchEditor
 import com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay.RetroDeckTouchLayoutCatalog
@@ -97,6 +104,33 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
     val gameLoaded =
         gameState is GameViewModelRetroGameView.GameState.Loaded ||
             gameState is GameViewModelRetroGameView.GameState.Ready
+
+    // Lightweight Steam Deck-style core performance metrics (2 Hz polling only when visible).
+    val perfMode = config.perfOverlayMode
+    val perfValuesBuffer = remember { FloatArray(CorePerfMetrics.VALUES_SIZE) }
+    val perfHistoryBuffer = remember { FloatArray(CorePerfMetrics.HISTORY_SIZE) }
+    var perfMetrics by remember { mutableStateOf(CorePerfMetrics()) }
+
+    LaunchedEffect(perfMode, overlayMode, gameLoaded) {
+        val active = perfMode != PerfOverlayMode.OFF && overlayMode == GameplayOverlayMode.NONE && gameLoaded
+        if (!active) {
+            perfMetrics = CorePerfMetrics()
+            LibretroDroid.setPerfMetricsEnabled(false)
+            return@LaunchedEffect
+        }
+        LibretroDroid.setPerfMetricsEnabled(true)
+        try {
+            while (true) {
+                val historyTarget = if (perfMode == PerfOverlayMode.ADVANCED) perfHistoryBuffer else null
+                if (LibretroDroid.getPerfMetrics(perfValuesBuffer, historyTarget)) {
+                    perfMetrics = CorePerfMetrics.fromRawArrays(perfValuesBuffer)
+                }
+                delay(500L)
+            }
+        } finally {
+            LibretroDroid.setPerfMetricsEnabled(false)
+        }
+    }
 
     // Frame-paced Virtual Stylus ticker — runs ONLY when Virtual Stylus is enabled on DS/3DS,
     // and sleeps when stick is idle to keep CPU & Compose overhead at 0%.
@@ -374,8 +408,26 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         .padding(top = 56.dp),
             )
 
-            // 6. RetroAchievements non-interactive HUD overlay preserved 100% intact
+            // 5b. Steam Deck-style core FPS overlay (auto-flips corner when DS mini-screen is Top-Left)
             val isLoading by viewModel.loadingState.collectAsState(false)
+            if (!isLoading && gameLoaded && overlayMode == GameplayOverlayMode.NONE && perfMode != PerfOverlayMode.OFF) {
+                val miniAtTopLeft =
+                    gameplay.isDualScreen &&
+                        config.dsLayoutMode != DsLayoutMode.DUAL_SPLIT &&
+                        config.dsMiniScreen.effectiveAnchor(config.dsLayoutMode) == MiniScreenAnchor.TOP_LEFT
+                RetroDeckPerfOverlay(
+                    mode = perfMode,
+                    metrics = perfMetrics,
+                    frameTimeHistory = perfHistoryBuffer,
+                    modifier =
+                        Modifier
+                            .align(if (miniAtTopLeft) Alignment.TopEnd else Alignment.TopStart)
+                            .safeDrawingPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+
+            // 6. RetroAchievements non-interactive HUD overlay preserved 100% intact
             if (!isLoading && overlayMode == GameplayOverlayMode.NONE) {
                 RetroAchievementsOverlay()
             }

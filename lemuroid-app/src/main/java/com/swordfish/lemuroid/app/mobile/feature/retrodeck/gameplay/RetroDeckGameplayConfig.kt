@@ -362,6 +362,27 @@ enum class PersistenceTier(val label: String) {
     GAME("Singolo Gioco"),
 }
 
+/** In-game core performance overlay levels (Steam Deck style). */
+@Serializable
+enum class PerfOverlayMode(
+    val label: String,
+    val shortLabel: String,
+) {
+    OFF("Off", "Off"),
+    MINIMAL("Minimal", "Min"),
+    STANDARD("Standard", "Std"),
+    ADVANCED("Advanced", "Adv"),
+    ;
+
+    fun next(): PerfOverlayMode =
+        when (this) {
+            OFF -> MINIMAL
+            MINIMAL -> STANDARD
+            STANDARD -> ADVANCED
+            ADVANCED -> OFF
+        }
+}
+
 /** Sparse override stored at one persistence tier (null fields inherit from lower tier). */
 @Serializable
 data class GameplayConfigOverride(
@@ -372,6 +393,7 @@ data class GameplayConfigOverride(
     val virtualStylus: VirtualStylusConfig? = null,
     val virtualControls: VirtualControlsConfig? = null,
     val controllerBehavior: ControllerBehaviorConfig? = null,
+    val perfOverlayMode: PerfOverlayMode? = null,
 ) {
     val isEmpty: Boolean
         get() =
@@ -381,7 +403,8 @@ data class GameplayConfigOverride(
                 shortcut == null &&
                 virtualStylus == null &&
                 virtualControls == null &&
-                controllerBehavior == null
+                controllerBehavior == null &&
+                perfOverlayMode == null
 }
 
 /** Fully resolved runtime gameplay configuration merged across Global -> Console -> Per-Game. */
@@ -394,6 +417,7 @@ data class RetroDeckGameplayConfig(
     val virtualStylus: VirtualStylusConfig = VirtualStylusConfig(),
     val virtualControls: VirtualControlsConfig = VirtualControlsConfig(),
     val controllerBehavior: ControllerBehaviorConfig = ControllerBehaviorConfig(),
+    val perfOverlayMode: PerfOverlayMode = PerfOverlayMode.OFF,
 ) {
     companion object {
         fun resolve(
@@ -410,6 +434,7 @@ data class RetroDeckGameplayConfig(
                 virtualStylus = (game.virtualStylus ?: console.virtualStylus ?: global.virtualStylus ?: defaults.virtualStylus).clamped(),
                 virtualControls = (game.virtualControls ?: console.virtualControls ?: global.virtualControls ?: defaults.virtualControls).clamped(),
                 controllerBehavior = game.controllerBehavior ?: console.controllerBehavior ?: global.controllerBehavior ?: defaults.controllerBehavior,
+                perfOverlayMode = game.perfOverlayMode ?: console.perfOverlayMode ?: global.perfOverlayMode ?: defaults.perfOverlayMode,
             )
         }
     }

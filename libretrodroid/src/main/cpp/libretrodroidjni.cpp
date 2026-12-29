@@ -747,6 +747,59 @@ JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getAudioDr
     return LibretroDroid::getInstance().getAudioDropoutCount();
 }
 
+JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setPerfMetricsEnabled(
+        JNIEnv* env,
+        jclass obj,
+        jboolean enabled
+) {
+    LibretroDroid::getInstance().setPerfMetricsEnabled(enabled == JNI_TRUE);
+}
+
+JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getPerfMetrics(
+        JNIEnv* env,
+        jclass obj,
+        jfloatArray outValues,
+        jfloatArray outHistory
+) {
+    if (outValues == nullptr) return JNI_FALSE;
+    const jsize valuesLen = env->GetArrayLength(outValues);
+    if (valuesLen < 16) return JNI_FALSE;
+
+    const bool wantHistory = outHistory != nullptr && env->GetArrayLength(outHistory) > 0;
+    const CorePerfSnapshot snap = LibretroDroid::getInstance().getPerfMetricsSnapshot(wantHistory);
+    if (!snap.valid) return JNI_FALSE;
+
+    jfloat values[16] = {
+        static_cast<jfloat>(snap.coreFps),
+        static_cast<jfloat>(snap.videoFps),
+        static_cast<jfloat>(snap.contentFps),
+        static_cast<jfloat>(snap.emulationSpeedPct),
+        static_cast<jfloat>(snap.frameTimeMs),
+        static_cast<jfloat>(snap.frameTimeMaxMs),
+        static_cast<jfloat>(snap.coreWorkMs),
+        static_cast<jfloat>(snap.coreWorkMaxMs),
+        static_cast<jfloat>(snap.onePercentLowFps),
+        static_cast<jfloat>(snap.screenRefreshRate),
+        static_cast<jfloat>(snap.frameSpeed),
+        static_cast<jfloat>(snap.audioDropouts),
+        snap.usingVSync ? 1.0f : 0.0f,
+        snap.soundPaced ? 1.0f : 0.0f,
+        static_cast<jfloat>(snap.historyCount),
+        static_cast<jfloat>(snap.sampleSeq),
+    };
+    env->SetFloatArrayRegion(outValues, 0, 16, values);
+
+    if (wantHistory && snap.historyCount > 0) {
+        const jsize historyLen = env->GetArrayLength(outHistory);
+        const jsize copyCount = static_cast<jsize>(
+            std::min<size_t>(snap.historyCount, static_cast<size_t>(historyLen))
+        );
+        env->SetFloatArrayRegion(outHistory, 0, copyCount, snap.frameTimeHistory.data());
+    }
+
+    return JNI_TRUE;
+}
+
 JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setScreenRegions(
     JNIEnv* env,
     jclass /*obj*/,

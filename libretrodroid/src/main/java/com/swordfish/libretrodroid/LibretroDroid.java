@@ -126,6 +126,16 @@ public class LibretroDroid {
     /** How many times the sound ran dry since the game started: it climbs fast when the phone cannot keep up. */
     public static native int getAudioDropoutCount();
 
+    /** Enables or disables lightweight native core performance tracking (zero overhead when false). */
+    public static native void setPerfMetricsEnabled(boolean enabled);
+
+    /**
+     * Reads the latest core performance snapshot into caller-reused arrays (allocation-free).
+     * outValues length must be >= 16; outHistory is optional (pass float[48] for sparkline).
+     * Returns true once a valid measurement window has completed.
+     */
+    public static native boolean getPerfMetrics(float[] outValues, float[] outHistory);
+
     // Sound filters for setAudioFilter (they match Audio::FILTER_ in audio.h).
     public static final int AUDIO_FILTER_OFF = 0;
     public static final int AUDIO_FILTER_SMOOTH = 1;

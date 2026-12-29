@@ -231,6 +231,21 @@ class RetroDeckGameplayController(
         )
     }
 
+    fun setPerfOverlayMode(
+        mode: PerfOverlayMode,
+        tier: PersistenceTier = _activePersistenceTier.value,
+    ) {
+        val resolved =
+            prefsStore.updateTier(tier, systemId, gameKey) {
+                it.copy(perfOverlayMode = mode)
+            }
+        applyResolvedConfig(resolved)
+        showHudBanner(
+            title = "FPS Core: ${mode.label}",
+            subtitle = "Salvato su ${tier.label}",
+        )
+    }
+
     fun setDsLayoutMode(
         mode: DsLayoutMode,
         tier: PersistenceTier = _activePersistenceTier.value,
