@@ -233,7 +233,7 @@ bool LibretroDroid::unserializeState(int8_t *data, size_t size) {
     return ok;
 }
 
-JNIEXPORT jboolean JNICALL LibretroDroid::unserializeSRAM(int8_t* data, size_t size) {
+jboolean LibretroDroid::unserializeSRAM(int8_t* data, size_t size) {
     std::lock_guard<std::mutex> lock(coreLock);
 
     if (!core || data == nullptr || size == 0) {

@@ -164,6 +164,7 @@ class GLRetroView(
     private val openGLESVersion: Int
 
     private var isGameLoaded = false
+    private val virtualFilesTransferred = AtomicBoolean(false)
     private var isEmulationReady = false
     private var isAborted = false
     private val isDestroyed = AtomicBoolean(false)
@@ -265,6 +266,7 @@ class GLRetroView(
         }
         isEmulationReady = false
         closePerfHintSession()
+        closeUndetachedVirtualFiles()
         try {
             if (Thread.currentThread().name.startsWith("GLThread")) {
                 LibretroDroid.destroy()
@@ -671,10 +673,27 @@ class GLRetroView(
         }
 
     private fun loadGameFromVirtualFiles(virtualFiles: List<VirtualFile>) {
-        val detachedVirtualFiles =
-            virtualFiles
-                .map { DetachedVirtualFile(it.virtualPath, it.fileDescriptor.detachFd()) }
+        val detachedVirtualFiles = ArrayList<DetachedVirtualFile>(virtualFiles.size)
+        try {
+            for (vf in virtualFiles) {
+                detachedVirtualFiles.add(DetachedVirtualFile(vf.virtualPath, vf.fileDescriptor.detachFd()))
+            }
+        } catch (e: Throwable) {
+            detachedVirtualFiles.forEach { detached ->
+                runCatching { android.os.ParcelFileDescriptor.adoptFd(detached.fileDescriptor).close() }
+            }
+            closeUndetachedVirtualFiles()
+            throw e
+        }
+        virtualFilesTransferred.set(true)
         LibretroDroid.loadGameFromVirtualFiles(detachedVirtualFiles)
+    }
+
+    private fun closeUndetachedVirtualFiles() {
+        if (!virtualFilesTransferred.compareAndSet(false, true)) return
+        data.gameVirtualFiles.forEach { vf ->
+            runCatching { vf.fileDescriptor.close() }
+        }
     }
 
     private fun loadGameFromBytes(gameFileBytes: ByteArray) {

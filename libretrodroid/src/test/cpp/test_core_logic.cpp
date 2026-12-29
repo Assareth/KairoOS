@@ -1,9 +1,17 @@
 #include "test_harness.h"
 
 #include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <fcntl.h>
+#include <stdexcept>
+#include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "perftracker.h"
+#include "utils/utils.h"
+#include "../../main/cpp/vfs/vfs.h"
 #include "videolayout.h"
 
 using namespace libretrodroid;
@@ -108,6 +116,68 @@ KAIRO_TEST(video_layout_scale_mode_fill_covers_viewport) {
     ASSERT_TRUE(tex[1] > 0.0F);
     ASSERT_TRUE(tex[3] < 1.0F);
     ASSERT_NEAR(tex[1], 1.0F - tex[3], 0.001);
+}
+
+KAIRO_TEST(utils_read_file_as_bytes_fd_reads_once_and_rejects_invalid_fd) {
+    bool threw = false;
+    try {
+        (void)Utils::readFileAsBytes(-1);
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    ASSERT_TRUE(threw);
+
+    char tmpl[] = "/tmp/kairo_utils_test_XXXXXX";
+    const int fd = mkstemp(tmpl);
+    ASSERT_TRUE(fd >= 0);
+    unlink(tmpl);
+
+    const char payload[] = "KAIRO_FDSAN_SAFE_PAYLOAD";
+    const size_t payloadLen = sizeof(payload) - 1;
+    ASSERT_EQ(static_cast<ssize_t>(payloadLen), write(fd, payload, payloadLen));
+
+    Utils::ReadResult result = Utils::readFileAsBytes(fd);
+    ASSERT_EQ(payloadLen, result.size);
+    ASSERT_TRUE(result.data != nullptr);
+    ASSERT_EQ(0, std::memcmp(payload, result.data, payloadLen));
+    delete[] result.data;
+}
+
+KAIRO_TEST(vfs_virtual_handles_have_independent_offsets_and_close_once) {
+    char tmpl[] = "/tmp/kairo_vfs_test_XXXXXX";
+    const int fd = mkstemp(tmpl);
+    ASSERT_TRUE(fd >= 0);
+    unlink(tmpl);
+
+    const char payload[] = "0123456789ABCDEF";
+    const size_t payloadLen = sizeof(payload) - 1;
+    ASSERT_EQ(static_cast<ssize_t>(payloadLen), write(fd, payload, payloadLen));
+
+    std::vector<VFSFile> files;
+    files.emplace_back("virtual://test.bin", fd);
+    VFS::getInstance().initialize(std::move(files));
+
+    auto* h1 = VFS::open("virtual://test.bin", RETRO_VFS_FILE_ACCESS_READ, 0);
+    auto* h2 = VFS::open("virtual://test.bin", RETRO_VFS_FILE_ACCESS_READ, (1u << 8));
+    ASSERT_TRUE(h1 != nullptr);
+    ASSERT_TRUE(h2 != nullptr);
+
+    ASSERT_EQ(static_cast<int64_t>(payloadLen), VFS::size(h1));
+    ASSERT_EQ(static_cast<int64_t>(10), VFS::seek(h1, 10, RETRO_VFS_SEEK_POSITION_START));
+    ASSERT_EQ(static_cast<int64_t>(0), VFS::tell(h2));
+
+    char buf1[4]{};
+    char buf2[4]{};
+    ASSERT_EQ(static_cast<int64_t>(4), VFS::read(h2, buf2, 4));
+    ASSERT_EQ(static_cast<int64_t>(4), VFS::read(h1, buf1, 4));
+    ASSERT_EQ(0, std::memcmp("0123", buf2, 4));
+    ASSERT_EQ(0, std::memcmp("ABCD", buf1, 4));
+    ASSERT_EQ(static_cast<int64_t>(14), VFS::tell(h1));
+    ASSERT_EQ(static_cast<int64_t>(4), VFS::tell(h2));
+
+    ASSERT_EQ(0, VFS::close(h1));
+    ASSERT_EQ(0, VFS::close(h2));
+    VFS::getInstance().deinitialize();
 }
 
 int main() {

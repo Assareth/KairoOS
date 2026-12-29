@@ -24,10 +24,12 @@
 #include "vfs.h"
 #include "vfsfile.h"
 
-#include <vector>
-#include <string>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace libretrodroid {
 
@@ -75,7 +77,11 @@ public:
     static int64_t truncate(struct retro_vfs_file_handle *stream, int64_t length);
 
 private:
+    mutable std::mutex virtualMutex_;
     std::vector<VFSFile> virtualFiles;
+    // Per-handle logical offset for SAF virtual handles so concurrent dup()ed handles do not
+    // corrupt each other's shared kernel open-file-description offset.
+    std::unordered_map<struct retro_vfs_file_handle*, int64_t> virtualOffsets_;
 
 };
 

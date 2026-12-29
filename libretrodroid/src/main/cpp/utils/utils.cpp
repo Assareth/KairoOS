@@ -15,14 +15,32 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <iostream>
+#include <cerrno>
+#include <cstring>
 #include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "utils.h"
 #include "../log.h"
 
 namespace libretrodroid {
+
+namespace {
+struct ScopedFd {
+    int fd;
+    explicit ScopedFd(int descriptor) : fd(descriptor) {}
+    ~ScopedFd() {
+        if (fd >= 0) {
+            close(fd);
+        }
+    }
+    ScopedFd(const ScopedFd&) = delete;
+    ScopedFd& operator=(const ScopedFd&) = delete;
+};
+} // namespace
 
 Utils::ReadResult Utils::readFileAsBytes(const std::string &filePath) {
     std::ifstream fileStream(filePath);
@@ -37,21 +55,62 @@ Utils::ReadResult Utils::readFileAsBytes(const std::string &filePath) {
 }
 
 Utils::ReadResult Utils::readFileAsBytes(const int fileDescriptor) {
-    FILE* file = fdopen(fileDescriptor, "r");
-    size_t size = getFileSize(file);
+    ScopedFd scopedFd(fileDescriptor);
+    if (fileDescriptor < 0) {
+        throw std::runtime_error("Cannot read from invalid file descriptor.");
+    }
 
-    char* bytes = new char[size];
-    fread(bytes, sizeof(char), size, file);
-    close(fileDescriptor);
-    return ReadResult { size, bytes };
+    int64_t fileSize = -1;
+    struct stat64 st {};
+    if (fstat64(fileDescriptor, &st) == 0 && S_ISREG(st.st_mode)) {
+        fileSize = static_cast<int64_t>(st.st_size);
+    } else {
+        fileSize = lseek64(fileDescriptor, 0, SEEK_END);
+        if (fileSize >= 0) {
+            lseek64(fileDescriptor, 0, SEEK_SET);
+        }
+    }
+
+    if (fileSize < 0) {
+        throw std::runtime_error("Cannot determine file size from file descriptor.");
+    }
+
+    const size_t size = static_cast<size_t>(fileSize);
+    char* bytes = size > 0 ? new char[size] : nullptr;
+    size_t totalRead = 0;
+
+    while (totalRead < size) {
+        const ssize_t readNow = pread64(
+            fileDescriptor,
+            bytes + totalRead,
+            size - totalRead,
+            static_cast<off64_t>(totalRead)
+        );
+        if (readNow < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            delete[] bytes;
+            throw std::runtime_error("Failed while reading file descriptor.");
+        }
+        if (readNow == 0) {
+            break;
+        }
+        totalRead += static_cast<size_t>(readNow);
+    }
+
+    return ReadResult { totalRead, bytes };
 }
 
 size_t Utils::getFileSize(FILE* file) {
-    fseek(file, 0, SEEK_SET);
-    fseek(file, 0, SEEK_END);
-    size_t size = ftell(file);
-    fseek(file, 0, SEEK_SET);
-    return size;
+    if (file == nullptr) {
+        return 0;
+    }
+    fseeko(file, 0, SEEK_SET);
+    fseeko(file, 0, SEEK_END);
+    off_t size = ftello(file);
+    fseeko(file, 0, SEEK_SET);
+    return size > 0 ? static_cast<size_t>(size) : 0;
 }
 
 const char* Utils::cloneToCString(const std::string &input) {
