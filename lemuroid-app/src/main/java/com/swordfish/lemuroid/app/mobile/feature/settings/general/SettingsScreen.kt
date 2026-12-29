@@ -59,7 +59,6 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.mobile.feature.settings.achievements.RaGoldColor
-import com.swordfish.lemuroid.app.mobile.feature.settings.skins.prewarmControllerGallery
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.ArcaduneAccent
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.ArcaduneColors
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.ArcaduneIconBadge
@@ -87,11 +86,6 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     navController: NavController,
 ) {
-    val appContext = LocalContext.current.applicationContext
-    LaunchedEffect(Unit) {
-        prewarmControllerGallery(appContext)
-    }
-
     val state = viewModel.uiState.collectAsState().value
 
     val scanInProgress =

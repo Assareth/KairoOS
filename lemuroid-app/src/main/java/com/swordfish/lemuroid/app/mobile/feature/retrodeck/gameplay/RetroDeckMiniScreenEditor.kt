@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,28 +84,34 @@ fun RetroDeckMiniScreenEditor(
     val floating = composition.floatingQuad
     val isDualSplit = config.dsLayoutMode == DsLayoutMode.DUAL_SPLIT
     val allPresets = remember(mini.presets) { DsMiniScreenConfig.BUILT_IN_PRESETS + mini.presets }
+    val dash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f) }
+    val currentConfig by rememberUpdatedState(config)
+    val currentComposition by rememberUpdatedState(composition)
+    val currentSurfaceSize by rememberUpdatedState(surfaceSize)
+    val currentOnUpdateMiniLive by rememberUpdatedState(onUpdateMiniLive)
 
     Box(
         modifier =
             modifier
                 .fillMaxSize()
                 .onSizeChanged { surfaceSize = it }
-                .pointerInput(config.dsLayoutMode, surfaceSize) {
+                .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        if (surfaceSize.width <= 0 || surfaceSize.height <= 0) return@detectTransformGestures
-                        if (config.dsLayoutMode == DsLayoutMode.DUAL_SPLIT) {
-                            val deltaRatio = pan.x / surfaceSize.width.toFloat()
+                        val sizeNow = currentSurfaceSize
+                        if (sizeNow.width <= 0 || sizeNow.height <= 0) return@detectTransformGestures
+                        if (currentConfig.dsLayoutMode == DsLayoutMode.DUAL_SPLIT) {
+                            val deltaRatio = pan.x / sizeNow.width.toFloat()
                             if (deltaRatio != 0f) {
-                                onUpdateMiniLive { cur ->
+                                currentOnUpdateMiniLive { cur ->
                                     cur.copy(splitRatio = (cur.splitRatio + deltaRatio).coerceIn(DsMiniScreenConfig.MIN_SPLIT_RATIO, DsMiniScreenConfig.MAX_SPLIT_RATIO))
                                 }
                             }
                         } else {
-                            val activeRect = composition.floatingQuad?.dst ?: return@detectTransformGestures
-                            val nextCx = (activeRect.centerX + pan.x / surfaceSize.width.toFloat()).coerceIn(0.08f, 0.92f)
-                            val nextCy = (activeRect.centerY + pan.y / surfaceSize.height.toFloat()).coerceIn(0.08f, 0.92f)
-                            val displayAspect = surfaceSize.width.toFloat() / surfaceSize.height.toFloat().coerceAtLeast(1f)
-                            onUpdateMiniLive { cur ->
+                            val activeRect = currentComposition.floatingQuad?.dst ?: return@detectTransformGestures
+                            val nextCx = (activeRect.centerX + pan.x / sizeNow.width.toFloat()).coerceIn(0.08f, 0.92f)
+                            val nextCy = (activeRect.centerY + pan.y / sizeNow.height.toFloat()).coerceIn(0.08f, 0.92f)
+                            val displayAspect = sizeNow.width.toFloat() / sizeNow.height.toFloat().coerceAtLeast(1f)
+                            currentOnUpdateMiniLive { cur ->
                                 val nextWidth =
                                     (cur.widthFraction * zoom).coerceIn(
                                         DsMiniScreenConfig.MIN_WIDTH_FRACTION,
@@ -135,7 +142,6 @@ fun RetroDeckMiniScreenEditor(
     ) {
         // Edit-mode visual guides (dashed secondary highlight + corner snap guides)
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
             if (floating != null) {
                 val l = floating.dst.left * size.width
                 val t = floating.dst.top * size.height

@@ -116,12 +116,6 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         // navigation bar back and the game behind the menu jumps up to make room for it.
         hideSystemBars()
 
-        // Blur the paused game behind the menu where the system can (Android 12 and newer).
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            window.attributes = window.attributes.apply { blurBehindRadius = 48 }
-        }
-
         val extras = intent.extras
 
         val gameMenuRequest =

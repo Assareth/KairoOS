@@ -369,8 +369,8 @@ fun RetroDeckSettingsScreen(
                 HairlineDivider()
                 SettingsLinkRow(
                     icon = Icons.Filled.Palette,
-                    title = "Skin e layout comandi touch",
-                    subtitle = "Personalizza i controller virtuali per ogni console",
+                    title = "Comandi touch e preset KAIRO",
+                    subtitle = "Opacità, scala, visibilità e preset DS/3DS attivi in gioco",
                     onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SKINS) },
                 )
             }

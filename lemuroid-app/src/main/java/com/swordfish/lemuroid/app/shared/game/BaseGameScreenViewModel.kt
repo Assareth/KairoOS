@@ -139,6 +139,7 @@ class BaseGameScreenViewModel(
             sideEffects,
             rumbleManager,
             viewModelScope,
+            allowImmersiveBlur = !useRetroDeckOverlays,
         )
     val achievements =
         GameViewModelAchievements(

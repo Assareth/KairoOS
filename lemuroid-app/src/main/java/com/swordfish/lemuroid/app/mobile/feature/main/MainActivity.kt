@@ -160,16 +160,6 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             reviewManager.initialize(applicationContext)
         }
 
-        // Work out every controller's layout in the background soon after the library is up, so
-        // Settings > Controllers shows its cards at once instead of building them when opened.
-        lifecycleScope.safeLaunch {
-            kotlinx.coroutines.delay(2_500L)
-            com.swordfish.lemuroid.app.mobile.feature.settings.skins.prewarmControllerGallery(
-                applicationContext,
-                includeArt = false,
-            )
-        }
-
         setContent {
             val navController = rememberNavController()
             MainScreen(navController)
@@ -382,9 +372,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         onHelpPressed = onHelpPressed,
                         mainUIState = mainUIState,
                     ) {
-                        com.swordfish.lemuroid.app.mobile.feature.settings.skins.SkinGalleryScreen(
+                        com.swordfish.lemuroid.app.mobile.feature.retrodeck.settings.KairoTouchControlsSettingsScreen(
                             modifier = Modifier.fillMaxSize(),
-                            navController = navController,
                         )
                     }
                     composable(MainRoute.SETTINGS_SKIN_LAYOUT) { entry ->

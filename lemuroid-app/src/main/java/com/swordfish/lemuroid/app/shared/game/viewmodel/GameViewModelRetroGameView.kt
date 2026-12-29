@@ -66,6 +66,7 @@ class GameViewModelRetroGameView(
     private val sideEffects: GameViewModelSideEffects,
     private val rumbleManager: RumbleManager,
     private val scope: CoroutineScope,
+    private val allowImmersiveBlur: Boolean = false,
 ) : DefaultLifecycleObserver {
     sealed interface GameState {
         data object Uninitialized : GameState
@@ -153,7 +154,7 @@ class GameViewModelRetroGameView(
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
         val enableRumble = settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
-        val enableImmersiveMode = settingsManager.blurFill()
+        val enableImmersiveMode = allowImmersiveBlur && settingsManager.blurFill()
         blurFillEnabled = enableImmersiveMode
 
         val enableMicrophone = false

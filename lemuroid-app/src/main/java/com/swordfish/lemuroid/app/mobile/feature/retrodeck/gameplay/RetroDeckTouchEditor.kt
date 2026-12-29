@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,50 +96,66 @@ fun RetroDeckTouchEditor(
             }
         }
 
+    val currentPlaced by rememberUpdatedState(placed)
+    val currentSurfaceSize by rememberUpdatedState(surfaceSize)
+    val currentOnUpdateLive by rememberUpdatedState(onUpdateLive)
+    val currentOnPersist by rememberUpdatedState(onPersist)
+
     Box(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(palette.bgTop.copy(alpha = 0.42f))
                 .onSizeChanged { surfaceSize = it }
-                .pointerInput(placed) {
+                .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         val hit =
-                            placed
+                            currentPlaced
                                 .filter { it.contains(offset.x, offset.y, 1.25f) }
                                 .minByOrNull { it.normalizedDistance(offset.x, offset.y) }
                         selectedId = hit?.spec?.id
                     }
                 }
-                .pointerInput(placed, surfaceSize) {
+                .pointerInput(Unit) {
                     var draggingId: String? = null
+                    var moved = false
                     detectDragGestures(
                         onDragStart = { start ->
                             val hit =
-                                placed
+                                currentPlaced
                                     .filter { it.contains(start.x, start.y, 1.25f) }
                                     .minByOrNull { it.normalizedDistance(start.x, start.y) }
                             draggingId = hit?.spec?.id
+                            moved = false
                             if (draggingId != null) {
                                 selectedId = draggingId
                             }
                         },
                         onDragEnd = {
-                            if (draggingId != null) {
-                                onPersist()
-                                draggingId = null
+                            if (draggingId != null && moved) {
+                                currentOnPersist()
                             }
+                            draggingId = null
+                            moved = false
                         },
                         onDragCancel = {
+                            if (draggingId != null && moved) {
+                                currentOnPersist()
+                            }
                             draggingId = null
+                            moved = false
                         },
                         onDrag = { change, dragAmount ->
                             val id = draggingId ?: return@detectDragGestures
                             change.consume()
-                            if (surfaceSize.width <= 0 || surfaceSize.height <= 0) return@detectDragGestures
-                            val dx = dragAmount.x / surfaceSize.width.toFloat()
-                            val dy = dragAmount.y / surfaceSize.height.toFloat()
-                            onUpdateLive { cur ->
+                            val sizeNow = currentSurfaceSize
+                            if (sizeNow.width <= 0 || sizeNow.height <= 0) return@detectDragGestures
+                            val dx = dragAmount.x / sizeNow.width.toFloat()
+                            val dy = dragAmount.y / sizeNow.height.toFloat()
+                            if (dx != 0f || dy != 0f) {
+                                moved = true
+                            }
+                            currentOnUpdateLive { cur ->
                                 val tr = cur.transformOf(id)
                                 cur.updateButton(
                                     id,
