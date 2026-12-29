@@ -603,6 +603,13 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_loadGameFr
     }
 }
 
+JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_requestAbort(
+    JNIEnv* env,
+    jclass obj
+) {
+    LibretroDroid::getInstance().requestAbort();
+}
+
 JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_destroy(
     JNIEnv* env,
     jclass obj

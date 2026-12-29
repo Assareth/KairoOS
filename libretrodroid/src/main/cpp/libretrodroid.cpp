@@ -111,6 +111,7 @@ void LibretroDroid::resetGlobalVariables() {
     rumble = nullptr;
     gameLoaded = false;
     sramLoadFailedSizeMismatch_ = false;
+    abortRequested_.store(false, std::memory_order_release);
     perfTracker_.resetWindow();
     coreSoFilePath_.clear();
     loadedGameMode_ = LoadedGameMode::NONE;
@@ -676,7 +677,16 @@ void LibretroDroid::loadGameFromVirtualFiles(std::vector<VFSFile> virtualFiles) 
     afterGameLoad();
 }
 
+void LibretroDroid::requestAbort() {
+    abortRequested_.store(true, std::memory_order_release);
+}
+
+bool LibretroDroid::isAbortRequested() const {
+    return abortRequested_.load(std::memory_order_acquire);
+}
+
 void LibretroDroid::destroy() {
+    abortRequested_.store(true, std::memory_order_release);
     std::lock_guard<std::mutex> lock(coreLock);
 
     if (!core) {
@@ -753,7 +763,7 @@ int64_t LibretroDroid::step() {
 
     std::lock_guard<std::mutex> lock(coreLock);
 
-    if (!core || !gameLoaded) {
+    if (!core || !gameLoaded || abortRequested_.load(std::memory_order_acquire)) {
         return 0;
     }
 
@@ -781,6 +791,7 @@ int64_t LibretroDroid::step() {
 
     const size_t totalRuns = frames * frameSpeed;
     for (size_t i = 0; i < totalRuns; i++) {
+        if (abortRequested_.load(std::memory_order_acquire)) break;
         if (soundPacing && soundAheadFrames > -0.5) break;
 
         long long soundBefore = soundFramesProduced.load();
@@ -798,6 +809,9 @@ int64_t LibretroDroid::step() {
         }
     }
     skipVideoFrame = false;
+    if (abortRequested_.load(std::memory_order_acquire)) {
+        return 0;
+    }
 
     if (video && !video->rendersInVideoCallback()) {
         video->renderFrame();

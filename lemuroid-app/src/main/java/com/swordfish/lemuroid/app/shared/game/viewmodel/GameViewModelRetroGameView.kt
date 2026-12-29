@@ -113,6 +113,21 @@ class GameViewModelRetroGameView(
         return gameState.debounce { state -> if (state is GameState.Loaded || state is GameState.Ready) 0L else 200L }
     }
 
+    /**
+     * Resets ViewModel state before re-creating the game surface after an Activity recreation
+     * (e.g. an unhandled configuration change where the previous GLRetroView kept detached FDs).
+     */
+    fun prepareForRecreation() {
+        val previousView = retroGameViewFlow.value
+        if (previousView != null) {
+            previousView.destroySynchronously()
+            retroGameViewFlow.value = null
+        }
+        if (gameState.value != GameState.Uninitialized) {
+            gameState.value = GameState.Uninitialized
+        }
+    }
+
     suspend fun initialize(
         applicationContext: Context,
         game: Game,

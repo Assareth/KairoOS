@@ -13,6 +13,8 @@ import com.swordfish.lemuroid.common.displayToast
 import kotlinx.coroutines.flow.filter
 
 class TVGameActivity : BaseGameActivity() {
+    override val useRetroDeckOverlays: Boolean = false
+
     override fun getDialogClass() = TVGameMenuActivity::class.java
 
     override fun onCreate(savedInstanceState: Bundle?) {

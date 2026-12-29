@@ -107,6 +107,7 @@ public class LibretroDroid {
     public static native void onSurfaceChanged(int width, int height);
 
     public static native void pause();
+    public static native void requestAbort();
     public static native void destroy();
 
     /** Steps emulation and returns active work duration in nanoseconds (excluding fpsSync wait sleep). */

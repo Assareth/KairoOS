@@ -23,6 +23,7 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.opengl.GLSurfaceView
 import android.os.Build
+import android.os.Looper
 import android.os.PerformanceHintManager
 import android.os.Process
 import android.util.Log
@@ -192,6 +193,9 @@ class GLRetroView(
     private var isAborted = false
     private val isDestroyed = AtomicBoolean(false)
 
+    @Volatile
+    private var glThread: Thread? = null
+
     private val surfaceCreatedState = MutableStateFlow(false)
     private val retroGLEventsSubject =
         MutableSharedFlow<GLRetroEvents>(
@@ -303,10 +307,12 @@ class GLRetroView(
         closePerfHintSession()
         closeUndetachedVirtualFiles()
         try {
+            runCatching { LibretroDroid.requestAbort() }
             if (Thread.currentThread().name.startsWith("GLThread")) {
                 LibretroDroid.destroy()
                 return
             }
+            val isMainThread = Looper.myLooper() == Looper.getMainLooper()
             if (isGameLoaded) {
                 val latch = CountDownLatch(1)
                 queueEvent {
@@ -316,9 +322,21 @@ class GLRetroView(
                         latch.countDown()
                     }
                 }
-                if (latch.await(750L, TimeUnit.MILLISECONDS)) {
+                val timeoutMs = if (isMainThread) DESTROY_MAIN_WAIT_MS else DESTROY_BG_WAIT_MS
+                if (latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
                     return
                 }
+                if (isMainThread || glThread?.isAlive == true) {
+                    Log.w(
+                        TAG_LOG,
+                        "destroySynchronously timed out after ${timeoutMs}ms; deferring destroy to GLThread to avoid off-context teardown/ANR",
+                    )
+                    return
+                }
+            }
+            if (isMainThread && glThread?.isAlive == true) {
+                Log.w(TAG_LOG, "Skipping off-context destroy on Main thread while GLThread is alive")
+                return
             }
             LibretroDroid.destroy()
         } catch (e: Exception) {
@@ -391,6 +409,12 @@ class GLRetroView(
         }
     }
 
+    fun serializeStateBounded(timeoutMs: Long = DEFAULT_SERIALIZE_TIMEOUT_MS): ByteArray? {
+        return runOnEmulationThreadBounded(true, timeoutMs, null) {
+            LibretroDroid.serializeState()
+        }
+    }
+
     fun setCheat(
         index: Int,
         enable: Boolean,
@@ -441,9 +465,21 @@ class GLRetroView(
         }
     }
 
+    fun serializeSRAMBounded(timeoutMs: Long = DEFAULT_SERIALIZE_TIMEOUT_MS): ByteArray? {
+        return runOnEmulationThreadBounded(true, timeoutMs, null) {
+            LibretroDroid.serializeSRAM()
+        }
+    }
+
     /** The cartridge clock, to save next to the battery save; empty when the game has none. */
     fun serializeRTC(useEmulationThread: Boolean = true): ByteArray {
         return runOnEmulationThread(useEmulationThread) {
+            LibretroDroid.serializeRTC()
+        }
+    }
+
+    fun serializeRTCBounded(timeoutMs: Long = DEFAULT_SERIALIZE_TIMEOUT_MS): ByteArray? {
+        return runOnEmulationThreadBounded(true, timeoutMs, null) {
             LibretroDroid.serializeRTC()
         }
     }
@@ -612,6 +648,7 @@ class GLRetroView(
     }
 
     private fun applyGLThreadPriority() {
+        glThread = Thread.currentThread()
         runCatching {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
         }.onFailure {
@@ -842,7 +879,7 @@ class GLRetroView(
         val expired = AtomicBoolean(false)
         var result: T? = null
         queueEvent {
-            if (!expired.get()) {
+            if (!expired.get() && !isDestroyed.get()) {
                 result = block()
             }
             latch.countDown()
@@ -1017,6 +1054,9 @@ class GLRetroView(
         private val TOUCH_EVENT_OUTSIDE = PointF(-10f, 10f)
 
         private const val DEFAULT_TARGET_FRAME_DURATION_NS = 16_666_667L
+        private const val DESTROY_MAIN_WAIT_MS = 750L
+        private const val DESTROY_BG_WAIT_MS = 3000L
+        private const val DEFAULT_SERIALIZE_TIMEOUT_MS = 1500L
         private const val MIN_TARGET_FRAME_DURATION_NS = 1_000_000L
         private const val MAX_TARGET_FRAME_DURATION_NS = 100_000_000L
         private const val TARGET_REFRESH_CHECK_INTERVAL = 30

@@ -83,6 +83,7 @@ class BaseGameScreenViewModel(
     statesPreviewManager: StatesPreviewManager,
     coreVariablesManager: CoreVariablesManager,
     rumbleManager: RumbleManager,
+    private val useRetroDeckOverlays: Boolean = true,
 ) : ViewModel(), DefaultLifecycleObserver {
     class Factory(
         private val appContext: Context,
@@ -98,6 +99,7 @@ class BaseGameScreenViewModel(
         private val statesPreviewManager: StatesPreviewManager,
         private val coreVariablesManager: CoreVariablesManager,
         private val rumbleManager: RumbleManager,
+        private val useRetroDeckOverlays: Boolean = true,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return BaseGameScreenViewModel(
@@ -114,6 +116,7 @@ class BaseGameScreenViewModel(
                 statesPreviewManager,
                 coreVariablesManager,
                 rumbleManager,
+                useRetroDeckOverlays,
             ) as T
         }
     }
@@ -228,20 +231,36 @@ class BaseGameScreenViewModel(
     val audioEnabled: StateFlow<Boolean> = _audioEnabled.asStateFlow()
 
     init {
-        inputs.keyEventInterceptor = retroDeckGameplay::interceptControllerKeyEvent
-        inputs.rightStickInterceptor = retroDeckGameplay::interceptRightStickMotion
-        inputs.overlayMenuInterceptActive = { retroDeckGameplay.overlayMode.value != GameplayOverlayMode.NONE }
-        inputs.onOpenRetroDeckQuickMenu = { openQuickMenu() }
+        if (useRetroDeckOverlays) {
+            inputs.keyEventInterceptor = retroDeckGameplay::interceptControllerKeyEvent
+            inputs.rightStickInterceptor = retroDeckGameplay::interceptRightStickMotion
+            inputs.overlayMenuInterceptActive = { retroDeckGameplay.overlayMode.value != GameplayOverlayMode.NONE }
+            inputs.onOpenRetroDeckQuickMenu = { openQuickMenu() }
+        } else {
+            inputs.keyEventInterceptor = null
+            inputs.rightStickInterceptor = null
+            inputs.overlayMenuInterceptActive = { false }
+            inputs.onOpenRetroDeckQuickMenu = { openFullEmulatorMenu() }
+        }
     }
 
     fun openQuickMenu() {
         if (loadingState.value) return
         if (!canOpenPauseMenu()) return
+        if (!useRetroDeckOverlays) {
+            openFullEmulatorMenu()
+            return
+        }
         if (retroDeckGameplay.overlayMode.value == GameplayOverlayMode.QUICK_MENU) {
             retroDeckGameplay.setOverlayMode(GameplayOverlayMode.NONE)
         } else {
             retroDeckGameplay.setOverlayMode(GameplayOverlayMode.QUICK_MENU)
         }
+    }
+
+    fun prepareForRecreation() {
+        retroDeckGameplay.setOverlayMode(GameplayOverlayMode.NONE)
+        retroGameView.prepareForRecreation()
     }
 
     fun openFullEmulatorMenu() {
@@ -667,16 +686,19 @@ class BaseGameScreenViewModel(
         }
     }
 
-    /** Opens the pause menu on system Back if the touch Menu button was hidden, otherwise asks to exit. */
+    /** Dismisses active overlay, opens Quick Menu on mobile, or opens TV Menu/Exit confirmation on Leanback. */
     fun onSystemBackPressed() {
-        if (retroDeckGameplay.overlayMode.value != GameplayOverlayMode.NONE) {
-            retroDeckGameplay.setOverlayMode(GameplayOverlayMode.NONE)
-            return
-        }
-        if (touchMenuHidden.value) {
-            openQuickMenu()
-        } else {
-            openQuickMenu()
+        when (
+            resolveBackAction(
+                useRetroDeckOverlays = useRetroDeckOverlays,
+                overlayOpen = retroDeckGameplay.overlayMode.value != GameplayOverlayMode.NONE,
+                touchMenuHidden = touchMenuHidden.value,
+            )
+        ) {
+            BackAction.DISMISS_OVERLAY -> retroDeckGameplay.setOverlayMode(GameplayOverlayMode.NONE)
+            BackAction.OPEN_QUICK_MENU -> openQuickMenu()
+            BackAction.OPEN_FULL_MENU -> openFullEmulatorMenu()
+            BackAction.ASK_EXIT -> askToExit()
         }
     }
 
@@ -723,8 +745,14 @@ class BaseGameScreenViewModel(
         if (loadingState.value) return
         GameService.schedule {
             stateMutex.withLock {
-                val snapshot = saves.captureSaveSnapshot(false)
-                writeSnapshotOrWarn(snapshot)
+                val snapshot =
+                    saves.captureSaveSnapshot(
+                        useEmulationThread = true,
+                        boundedTimeoutMs = BACKGROUND_SAVE_GL_TIMEOUT_MS,
+                    )
+                if (snapshot != null) {
+                    writeSnapshotOrWarn(snapshot)
+                }
             }
         }
     }
@@ -791,6 +819,28 @@ class BaseGameScreenViewModel(
 
     fun sendMotionEvent(event: MotionEvent): Boolean {
         return inputs.sendMotionEvent(event)
+    }
+
+    internal enum class BackAction {
+        DISMISS_OVERLAY,
+        OPEN_QUICK_MENU,
+        OPEN_FULL_MENU,
+        ASK_EXIT,
+    }
+
+    companion object {
+        internal const val BACKGROUND_SAVE_GL_TIMEOUT_MS = 1500L
+
+        internal fun resolveBackAction(
+            useRetroDeckOverlays: Boolean,
+            overlayOpen: Boolean,
+            touchMenuHidden: Boolean,
+        ): BackAction {
+            if (!useRetroDeckOverlays) {
+                return if (touchMenuHidden) BackAction.OPEN_FULL_MENU else BackAction.ASK_EXIT
+            }
+            return if (overlayOpen) BackAction.DISMISS_OVERLAY else BackAction.OPEN_QUICK_MENU
+        }
     }
 }
 

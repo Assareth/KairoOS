@@ -139,10 +139,15 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 statesPreviewManager,
                 coreVariablesManager,
                 rumbleManager,
+                useRetroDeckOverlays,
             )
         }
 
         baseGameScreenViewModel = viewModel
+
+        if (savedInstanceState != null) {
+            baseGameScreenViewModel.prepareForRecreation()
+        }
 
         lifecycle.addObserver(baseGameScreenViewModel)
 
@@ -182,6 +187,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     /** True when the screen (the skin) should show while the game is still loading, with a small indicator over it. */
     protected open val showsScreenWhileLoading: Boolean = false
+
+    /** True for mobile KAIRO overlays; false for Android TV / Leanback (uses native TVGameMenuActivity). */
+    protected open val useRetroDeckOverlays: Boolean = true
 
     private fun initialiseFlows() {
         launchOnState(Lifecycle.State.CREATED) {

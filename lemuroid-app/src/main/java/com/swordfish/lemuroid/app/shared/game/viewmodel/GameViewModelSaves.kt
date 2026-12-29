@@ -98,8 +98,27 @@ class GameViewModelSaves(
         }
     }
 
-    suspend fun captureSaveSnapshot(useEmulationThread: Boolean): SaveSnapshot? {
+    suspend fun captureSaveSnapshot(
+        useEmulationThread: Boolean,
+        boundedTimeoutMs: Long? = null,
+    ): SaveSnapshot? {
         val retroGameView = retroGameView.retroGameView ?: return null
+        if (useEmulationThread && boundedTimeoutMs != null) {
+            val sramState = retroGameView.serializeSRAMBounded(boundedTimeoutMs) ?: run {
+                Timber.w("Skipping background save snapshot: SRAM serialization timed out or view destroyed")
+                return null
+            }
+            val autoSaveState =
+                if (isAutoSaveEnabled()) {
+                    getCurrentSaveStateBounded(boundedTimeoutMs)
+                } else {
+                    null
+                }
+            val rtcState =
+                runCatching { retroGameView.serializeRTCBounded(boundedTimeoutMs) }.getOrNull()
+                    ?: ByteArray(0)
+            return SaveSnapshot(sramState, autoSaveState, rtcState)
+        }
         val sramState = retroGameView.serializeSRAM(useEmulationThread)
         val autoSaveState = if (isAutoSaveEnabled()) getCurrentSaveState(useEmulationThread) else null
         val rtcState = runCatching { retroGameView.serializeRTC(useEmulationThread) }.getOrDefault(ByteArray(0))
@@ -160,6 +179,21 @@ class GameViewModelSaves(
             }
         return SaveState(
             retroGameView.serializeState(useEmulationThread),
+            SaveState.Metadata(currentDisk, systemCoreConfig.statesVersion),
+        )
+    }
+
+    private fun getCurrentSaveStateBounded(timeoutMs: Long): SaveState? {
+        val retroGameView = retroGameView.retroGameView ?: return null
+        val state = retroGameView.serializeStateBounded(timeoutMs) ?: return null
+        val currentDisk =
+            if (system.hasMultiDiskSupport) {
+                retroGameView.getCurrentDisk(true)
+            } else {
+                0
+            }
+        return SaveState(
+            state,
             SaveState.Metadata(currentDisk, systemCoreConfig.statesVersion),
         )
     }

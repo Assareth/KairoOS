@@ -103,6 +103,8 @@ public:
     int64_t step();
     int64_t getTargetFrameDurationNanos() const;
     void pause();
+    void requestAbort();
+    bool isAbortRequested() const;
     void destroy();
 
     void reset();
@@ -262,6 +264,7 @@ private:
     unsigned int lastSurfaceHeight_ = 0;
     std::unordered_map<unsigned int, unsigned int> controllerTypes_;
 
+    std::atomic<bool> abortRequested_ { false };
     std::mutex coreLock;
     CorePerfTracker perfTracker_;
 
