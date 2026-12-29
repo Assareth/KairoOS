@@ -1949,11 +1949,13 @@ data class GameSystem(
                             defaultSettings =
                                 listOf(
                                     CoreVariable("citra_graphics_api", "OpenGL"),
-                                    CoreVariable("citra_use_acc_mul", "disabled"),
+                                    // Keep enabled by default to preserve visual fidelity and existing Azahar 2127.1.1 shader caches.
+                                    // Users can override this per game via GameMenuCoreOptionsScreen / CoreVariablesManager.
+                                    CoreVariable("citra_shaders_accurate_mul", "enabled"),
                                     CoreVariable("citra_touch_touchscreen", "enabled"),
                                     CoreVariable("citra_mouse_touchscreen", "disabled"),
                                     CoreVariable("citra_render_touchscreen", "disabled"),
-                                    CoreVariable("citra_use_hw_shader_cache", "disabled"),
+                                    CoreVariable("citra_use_disk_shader_cache", "enabled"),
                                 ),
                             exposedSettings =
                                 listOf(
@@ -2021,8 +2023,8 @@ data class GameSystem(
                             exposedAdvancedSettings =
                                 listOf(
                                     ExposedSetting(
-                                        "citra_use_hw_shader_cache",
-                                        R.string.setting_citra_use_hw_shader_cache,
+                                        "citra_use_disk_shader_cache",
+                                        R.string.setting_citra_use_disk_shader_cache,
                                     ),
                                     ExposedSetting(
                                         "citra_is_new_3ds",
@@ -2037,8 +2039,8 @@ data class GameSystem(
                                         R.string.setting_citra_language,
                                     ),
                                     ExposedSetting(
-                                        "citra_use_acc_mul",
-                                        R.string.setting_citra_use_acc_mul,
+                                        "citra_shaders_accurate_mul",
+                                        R.string.setting_citra_shaders_accurate_mul,
                                     ),
                                     ExposedSetting(
                                         "citra_use_acc_geo_shaders",

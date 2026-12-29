@@ -123,6 +123,11 @@ class GameService : DaggerService() {
             }
         }
 
+        /** Starts the in-process save/exit task runner without promoting a foreground service yet. */
+        fun prepareTaskRunner(context: Context) {
+            ensureTaskRunnerStarted(context)
+        }
+
         fun startService(
             context: Context,
             gameActivityIntent: Intent,

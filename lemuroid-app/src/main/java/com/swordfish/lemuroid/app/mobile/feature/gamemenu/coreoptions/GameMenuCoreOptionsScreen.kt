@@ -908,11 +908,11 @@ private fun coreOptionIcon(
         key.contains("citra_deadzone") -> Icons.Filled.RadioButtonChecked
         key.contains("citra_resolution_factor") -> Icons.Filled.HighQuality
         key.contains("citra_texture_filter") -> Icons.Filled.Texture
-        key.contains("citra_use_hw_shader_cache") -> Icons.Filled.Bolt
+        key.contains("citra_use_disk_shader_cache") || key.contains("citra_use_hw_shader_cache") -> Icons.Filled.Bolt
         key.contains("citra_is_new_3ds") -> Icons.Filled.Devices
         key.contains("citra_region_value") -> Icons.Filled.Public
         key.contains("citra_language") -> Icons.Filled.Language
-        key.contains("citra_use_acc_mul") -> Icons.Filled.Functions
+        key.contains("citra_shaders_accurate_mul") || key.contains("citra_use_acc_mul") -> Icons.Filled.Functions
         key.contains("citra_use_acc_geo_shaders") -> Icons.Filled.ChangeHistory
         // Apple II (AppleWin)
         key.contains("applewin_machine") -> Icons.Filled.Computer

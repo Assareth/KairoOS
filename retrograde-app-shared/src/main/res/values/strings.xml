@@ -68,6 +68,7 @@
     <string name="setting_citra_layout_option">Screens layout</string>
     <string name="setting_citra_resolution_factor">Resolution scaling</string>
     <string name="setting_citra_use_acc_mul">Accurate shaders multiplication</string>
+    <string name="setting_citra_shaders_accurate_mul">Accurate shaders multiplication</string>
     <string name="setting_citra_use_acc_geo_shaders">Accurate geometry shaders</string>
     <string name="setting_citra_swap_screen">Main screen</string>
     <string name="setting_citra_analog_function">Right stick</string>
@@ -77,6 +78,7 @@
     <string name="setting_citra_region_value">Console region</string>
     <string name="setting_citra_language">Console language</string>
     <string name="setting_citra_use_hw_shader_cache">Hardware shader cache</string>
+    <string name="setting_citra_use_disk_shader_cache">Disk shader cache</string>
 
     <string name="setting_flycast_internal_resolution">Internal resolution</string>
     <string name="setting_flycast_auto_skip_frame">Auto frameskip</string>

@@ -70,6 +70,27 @@ class GameSystemsAndScannerTest {
         assertNotNull(hwShaderDefault)
         assertEquals("disabled", hwShaderDefault!!.value)
         assertTrue(citraConfig.exposedAdvancedSettings.any { it.key == "citra_use_hw_shader_cache" })
+
+        val azaharConfig = system3ds.systemCoreConfigs.first { it.coreID == CoreID.AZAHAR }
+        assertTrue(azaharConfig.statesSupported)
+        assertFalse(azaharConfig.autoSaveSupported)
+
+        val accurateMul =
+            azaharConfig.defaultSettings.firstOrNull { it.key == "citra_shaders_accurate_mul" }
+        assertNotNull(accurateMul)
+        assertEquals("enabled", accurateMul!!.value)
+        assertTrue(azaharConfig.exposedAdvancedSettings.any { it.key == "citra_shaders_accurate_mul" })
+
+        val diskCache =
+            azaharConfig.defaultSettings.firstOrNull { it.key == "citra_use_disk_shader_cache" }
+        assertNotNull(diskCache)
+        assertEquals("enabled", diskCache!!.value)
+        assertTrue(azaharConfig.exposedAdvancedSettings.any { it.key == "citra_use_disk_shader_cache" })
+
+        assertFalse(azaharConfig.defaultSettings.any { it.key == "citra_use_acc_mul" })
+        assertFalse(azaharConfig.defaultSettings.any { it.key == "citra_use_hw_shader_cache" })
+        assertFalse(azaharConfig.exposedAdvancedSettings.any { it.key == "citra_use_acc_mul" })
+        assertFalse(azaharConfig.exposedAdvancedSettings.any { it.key == "citra_use_hw_shader_cache" })
     }
 
     @Test

@@ -102,6 +102,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private var sessionPlayCountRecorded = false
     private var finishTriggered = false
     private var isOpeningMenu = false
+    private var gameServiceStarted = false
     private var pauseIdleJob: Job? = null
 
     @Volatile
@@ -119,7 +120,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             savedInstanceState?.getLong(STATE_TOTAL_PLAY_TIME_MS, 0L)
                 ?: 0L
         setUpExceptionsHandler()
-        GameService.startService(applicationContext, intent)
+        GameService.prepareTaskRunner(applicationContext)
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
@@ -533,11 +534,25 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         super.onPause()
     }
 
+    protected fun ensureGameServiceStarted() {
+        if (gameServiceStarted || finishTriggered || isFinishing) return
+        gameServiceStarted = true
+        GameService.startService(applicationContext, intent)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            ensureGameServiceStarted()
+        }
+    }
+
     override fun onStop() {
         if (!isChangingConfigurations) {
             flushPlayTimeToJournal()
         }
         if (!finishTriggered && !isFinishing && !isChangingConfigurations && !isOpeningMenu) {
+            ensureGameServiceStarted()
             baseGameScreenViewModel.requestBackgroundSave()
         }
         super.onStop()
