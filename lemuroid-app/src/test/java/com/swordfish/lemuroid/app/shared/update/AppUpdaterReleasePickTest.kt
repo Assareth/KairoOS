@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -56,5 +57,13 @@ class AppUpdaterReleasePickTest {
     @Test
     fun noAppReleaseAtAll() {
         assertNull(AppUpdater.newestAppRelease("[" + release("cores-2", "x.so") + "]", "Arcadune.apk"))
+    }
+
+    @Test
+    fun upstreamUpdaterIsDisabledAndReleasesWithoutSha256AreRejected() {
+        assertFalse(AppUpdater.isSupported)
+        val withoutDigest =
+            """[{"tag_name":"v9.9.9","name":"v9.9.9","body":"notes","draft":false,"prerelease":false,"assets":[{"name":"Arcadune.apk","size":10,"browser_download_url":"https://example.invalid/v9.9.9/Arcadune.apk"}]}]"""
+        assertNull(AppUpdater.newestAppRelease(withoutDigest, "Arcadune.apk"))
     }
 }

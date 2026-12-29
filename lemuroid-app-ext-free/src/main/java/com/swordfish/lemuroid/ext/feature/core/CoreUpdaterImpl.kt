@@ -91,7 +91,7 @@ class CoreUpdaterImpl(
                 if (CoreLibraryLocator.isValidElfSharedLibrary(destFile)) {
                     val matchesFingerprint =
                         runCatching {
-                            DownloadVerifier.verifyCore(destFile, abi, coreID)
+                            DownloadVerifier.verifyCoreCached(destFile, abi, coreID)
                         }.isSuccess
                     if (matchesFingerprint) {
                         return@withContext CoreLibraryLocator.ensureReadOnlyForDynamicLoad(destFile)
@@ -146,6 +146,7 @@ class CoreUpdaterImpl(
                             CoreLibraryLocator.ensureReadOnlyForDynamicLoad(destFile)
                         } else {
                             if (destFile.exists()) {
+                                DownloadVerifier.invalidateCoreCache(destFile)
                                 runCatching { destFile.setWritable(true, true) }
                                 destFile.safeDelete()
                             }
@@ -153,6 +154,7 @@ class CoreUpdaterImpl(
                                 tempFile.copyTo(destFile, overwrite = true)
                                 tempFile.safeDelete()
                             }
+                            DownloadVerifier.invalidateCoreCache(destFile)
                             CoreLibraryLocator.ensureReadOnlyForDynamicLoad(destFile)
                         }
                     }

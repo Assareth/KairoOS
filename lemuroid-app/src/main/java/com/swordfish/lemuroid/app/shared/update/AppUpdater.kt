@@ -69,7 +69,8 @@ object AppUpdater {
     private const val PREF_LAST_CHECK = "arcadune_update_last_check"
     private const val AUTOMATIC_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
 
-    val isSupported: Boolean = BuildConfig.FLAVOR_opensource == "free"
+    // Disabled until KAIRO OS has its own release repository (see docs/audit/MIGRATION_PLAN_APPLICATION_ID.md).
+    val isSupported: Boolean = false
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
@@ -280,13 +281,19 @@ object AppUpdater {
                         .map { assets.getJSONObject(it) }
                         .firstOrNull { it.optString("name") == apkName }
                         ?: return@mapNotNull null
+                val sha256 =
+                    asset.optString("digest")
+                        .takeIf { it.startsWith("sha256:") }
+                        ?.removePrefix("sha256:")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
                 Release(
                     version = json.getString("tag_name").removePrefix("v"),
                     title = json.optString("name").ifBlank { json.getString("tag_name") },
                     notes = json.optString("body"),
                     apkUrl = asset.getString("browser_download_url"),
                     apkSize = asset.optLong("size"),
-                    sha256 = asset.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
+                    sha256 = sha256,
                 )
             }
             .reduceOrNull { best, next -> if (isNewer(next.version, best.version)) next else best }
@@ -334,8 +341,11 @@ object AppUpdater {
                 activeCall = null
             }
         }
+        val expectedSha256 =
+            release.sha256?.takeIf { it.isNotBlank() }
+                ?: throw BrokenDownloadException("Release is missing a required SHA-256 fingerprint")
         val hash = digest.digest().joinToString("") { "%02x".format(it) }
-        if (release.sha256 != null && !hash.equals(release.sha256, ignoreCase = true)) {
+        if (!hash.equals(expectedSha256, ignoreCase = true)) {
             throw BrokenDownloadException("Fingerprint does not match")
         }
     }

@@ -145,8 +145,10 @@ android {
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Without keystore.properties, release builds are signed with the debug key.
-            signingConfig = signingConfigs[if (hasReleaseKey) "release" else "debug"]
+            // Never silently sign a release build with debug.keystore; require keystore.properties.
+            if (hasReleaseKey) {
+                signingConfig = signingConfigs["release"]
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             resValue("string", "lemuroid_name", "KAIRO OS")
         }
@@ -161,6 +163,7 @@ android {
         // so benchmarks never confuse preview with debug APKs.
         create("preview") {
             initWith(getByName("release"))
+            signingConfig = signingConfigs["debug"]
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-PREVIEW"
             resValue("string", "lemuroid_name", "KAIRO OS Preview")

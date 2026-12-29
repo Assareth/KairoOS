@@ -91,24 +91,27 @@ class GameLoader(
                             directoriesManager.getSystemDirectory(),
                             PPSSPPAssetsManager.PPSSPP_ASSETS_FOLDER_NAME,
                         ).exists()
+                val selectedAbi = CoreLibraryLocator.selectSupportedAbi()
+                val existingIsDownloaded =
+                    existingLibrary != null && isDownloadedCorePath(existingLibrary, appContext.filesDir)
                 val needsCoreUpdate =
-                    existingLibrary != null &&
-                        systemCoreConfig.coreID == CoreID.AZAHAR &&
-                        CoreLibraryLocator.selectSupportedAbi() == "arm64-v8a" &&
+                    existingIsDownloaded &&
                         runCatching {
-                            com.swordfish.lemuroid.lib.core.DownloadVerifier.verifyCore(
-                                existingLibrary,
-                                "arm64-v8a",
-                                CoreID.AZAHAR,
+                            com.swordfish.lemuroid.lib.core.DownloadVerifier.verifyCoreCached(
+                                existingLibrary!!,
+                                selectedAbi,
+                                systemCoreConfig.coreID,
                             )
                         }.isFailure
                 if (existingLibrary == null || needsPpssppAssets || needsCoreUpdate) {
                     runCatching {
                         coreUpdater?.downloadCores(appContext, listOf(systemCoreConfig.coreID))
                     }.onFailure { error ->
-                        if (existingLibrary == null) {
-                            Timber.e(error, "Failed to download on-demand core ${systemCoreConfig.coreID}")
-                            throw GameLoaderException(GameLoaderError.LoadCore)
+                        if (existingLibrary == null || needsCoreUpdate) {
+                            Timber.e(
+                                error,
+                                "Failed to download/refresh verified core ${systemCoreConfig.coreID}",
+                            )
                         }
                     }
                 }
@@ -116,11 +119,20 @@ class GameLoader(
                 val coreLibrary =
                     runCatching {
                         val libraryFile = findLibrary(appContext, systemCoreConfig.coreID)!!
-                        if (libraryFile.absolutePath.startsWith(appContext.filesDir.absolutePath)) {
+                        if (isDownloadedCorePath(libraryFile, appContext.filesDir)) {
+                            // Never dlopen a downloaded .so that fails SHA-256 verification (even offline).
+                            com.swordfish.lemuroid.lib.core.DownloadVerifier.verifyCoreCached(
+                                libraryFile,
+                                selectedAbi,
+                                systemCoreConfig.coreID,
+                            )
                             CoreLibraryLocator.ensureReadOnlyForDynamicLoad(libraryFile)
                         }
                         libraryFile.absolutePath
-                    }.getOrElse { throw GameLoaderException(GameLoaderError.LoadCore) }
+                    }.getOrElse { error ->
+                        Timber.e(error, "Refusing to load missing or unverified core ${systemCoreConfig.coreID}")
+                        throw GameLoaderException(GameLoaderError.LoadCore)
+                    }
 
                 emit(LoadingState.LoadingGame)
 
@@ -235,6 +247,11 @@ class GameLoader(
                 throw GameLoaderException(GameLoaderError.Generic)
             }
         }
+
+    private fun isDownloadedCorePath(
+        file: File,
+        filesDir: File,
+    ): Boolean = file.absolutePath.startsWith(filesDir.absolutePath + File.separator)
 
     private fun isArchitectureSupported(systemCoreConfig: SystemCoreConfig): Boolean {
         if (!CoreLibraryLocator.isDeviceAbiHosted()) {
