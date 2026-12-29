@@ -67,9 +67,10 @@ unsigned FPSSync::advanceFramesAt(TimePoint now) {
 
     if (isOverloaded()) {
         // Sustained core overload: never run multi-frame catch-up batches (which amplify 22ms frames
-        // into 44/66/88ms freezes). Re-anchor to now for graceful, smooth slowdown.
+        // into 44/66/88ms freezes). Re-anchor one frame ahead of now so wait() still paces normal
+        // frames at contentRefreshRate (e.g. 60 Hz on a 90/120 Hz screen) instead of latching at 0ms.
         if (now > lastFrame) {
-            lastFrame = now;
+            lastFrame = now + sampleInterval;
         } else {
             lastFrame = lastFrame + sampleInterval;
         }

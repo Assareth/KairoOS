@@ -261,6 +261,28 @@ KAIRO_TEST(fps_sync_allows_bounded_transient_catchup_for_light_core) {
     ASSERT_EQ(2u, sync.advanceFramesAt(now));
 }
 
+KAIRO_TEST(fps_sync_overloaded_clock_mode_reanchors_one_frame_ahead) {
+    FPSSync sync(60.0, 120.0);
+    ASSERT_FALSE(sync.isUsingVSync());
+
+    const TimePoint start = std::chrono::steady_clock::now();
+    ASSERT_EQ(1u, sync.advanceFramesAt(start));
+    // 10.3ms work exceeds 0.45 * 16.67ms (isOverloaded() == true) while still under 16.67ms.
+    sync.recordWorkDuration(std::chrono::microseconds(10300));
+    // Wait past the first deadline (start + 16.67ms) to simulate a late wakeup after a spike.
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    const TimePoint lateNow = std::chrono::steady_clock::now();
+    ASSERT_EQ(1u, sync.advanceFramesAt(lateNow));
+    // On the buggy code (lastFrame = lateNow), wait() returned immediately (~0ms).
+    // With the fix (lastFrame = lateNow + sampleInterval), wait() sleeps ~16.67ms.
+    const TimePoint beforeWait = std::chrono::steady_clock::now();
+    sync.wait();
+    const auto waitedUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - beforeWait
+    ).count();
+    ASSERT_TRUE(waitedUs >= 12000);
+}
+
 int main() {
     return kairo_test::runAll();
 }
