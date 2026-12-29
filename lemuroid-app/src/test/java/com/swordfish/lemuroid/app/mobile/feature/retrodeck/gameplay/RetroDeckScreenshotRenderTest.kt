@@ -8,9 +8,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Exports exact Galaxy A33 5G (2400x1080) layout geometry snapshots directly from the production
- * engines ([RetroDeckDualScreenEngine] & [RetroDeckTouchLayoutCatalog]) for all required Phase 2
- * visual deliverables, and validates zero out-of-bounds rects or broken hit targets.
+ * Exports and validates exact Galaxy A33 5G (2400x1080) layout geometry snapshots directly from the
+ * production engines ([RetroDeckDualScreenEngine] & [RetroDeckTouchLayoutCatalog]) for NDS and N3DS.
+ * Note: despite the historical class name, this test validates geometry/hit-target bounds only,
+ * NOT rendered OpenGL/Compose pixels.
  */
 class RetroDeckScreenshotRenderTest {
     private val w = 2400f
@@ -97,6 +98,35 @@ class RetroDeckScreenshotRenderTest {
         outFile.parentFile?.mkdirs()
         outFile.writeText(root.toString(2))
         assertTrue(outFile.exists() && outFile.length() > 500L)
+    }
+
+    @Test
+    fun allFourNintendo3dsLayoutsProduceValidBoundsAndTouchProjection() {
+        val miniCfg = DsMiniScreenConfig()
+        for (mode in DsLayoutMode.entries) {
+            for (scale in RetroDeckScaleMode.entries) {
+                val comp =
+                    RetroDeckDualScreenEngine.computeComposition(
+                        system = DualScreenSystem.N3DS,
+                        displayWidthPx = w,
+                        displayHeightPx = h,
+                        layoutMode = mode,
+                        scaleMode = scale,
+                        miniConfig = miniCfg,
+                    )
+                assertEquals("Expected 2 quads for 3DS $mode/$scale", 2, comp.quads.size)
+                for (q in comp.quads) {
+                    assertTrue("3DS quad X out of bounds in $mode/$scale", q.dst.left >= -0.001f && q.dst.right <= 1.001f)
+                    assertTrue("3DS quad Y out of bounds in $mode/$scale", q.dst.top >= -0.001f && q.dst.bottom <= 1.001f)
+                    assertTrue("3DS src X out of bounds in $mode/$scale", q.src.left >= -0.001f && q.src.right <= 1.001f)
+                    assertTrue("3DS src Y out of bounds in $mode/$scale", q.src.top >= -0.001f && q.src.bottom <= 1.001f)
+                }
+                val touchCenter = comp.mapDisplayPointToPointer(comp.touchQuad.dst.centerX, comp.touchQuad.dst.centerY)
+                if (mode != DsLayoutMode.SCREEN_SWAP) {
+                    assertTrue("3DS touch quad center must resolve in $mode/$scale", touchCenter != null)
+                }
+            }
+        }
     }
 
     private fun buildScene(

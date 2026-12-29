@@ -2,17 +2,19 @@ package com.swordfish.lemuroid.app.mobile.feature.retrodeck.gameplay
 
 import android.view.KeyEvent
 import com.swordfish.lemuroid.app.shared.game.viewmodel.ScreenSize
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
+import kotlin.coroutines.resume
 
 /**
  * Comprehensive verification suite for RetroDeck OS Phase 2:
@@ -222,11 +224,40 @@ class RetroDeckGameplayEngineTest {
         val actions = mutableListOf<ShortcutAction>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         var now = 1000L
+
+        data class ScheduledDelay(
+            val dueMs: Long,
+            val continuation: CancellableContinuation<Unit>,
+        )
+        val pendingDelays = mutableListOf<ScheduledDelay>()
+
+        fun advanceBy(deltaMs: Long) {
+            now += deltaMs
+            while (true) {
+                val ready =
+                    pendingDelays
+                        .filter { it.dueMs <= now }
+                        .minByOrNull { it.dueMs }
+                        ?: break
+                pendingDelays.remove(ready)
+                if (ready.continuation.isActive) {
+                    ready.continuation.resume(Unit)
+                }
+            }
+        }
+
         val engine =
             RetroDeckShortcutEngine(
                 scope = scope,
                 onAction = { actions += it },
                 clockMs = { now },
+                delayFn = { waitMs ->
+                    suspendCancellableCoroutine { cont ->
+                        val entry = ScheduledDelay(now + waitMs, cont)
+                        pendingDelays.add(entry)
+                        cont.invokeOnCancellation { pendingDelays.remove(entry) }
+                    }
+                },
             )
         engine.updateConfig(
             ShortcutTriggerConfig(
@@ -244,9 +275,9 @@ class RetroDeckGameplayEngineTest {
             assertTrue(engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_DOWN, 0))
             assertTrue(engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_DOWN, 1))
             assertTrue(engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_DOWN, 2))
-            now += 40L
+            advanceBy(40L)
             assertTrue(engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_UP, 0))
-            Thread.sleep(240L)
+            advanceBy(180L)
             assertEquals(1, actions.size)
             assertEquals(ShortcutAction.SwitchDsLayout(DsLayoutMode.FLOATING_RIGHT, 1), actions.last())
 
@@ -254,11 +285,11 @@ class RetroDeckGameplayEngineTest {
             actions.clear()
             repeat(2) {
                 engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_DOWN, 0)
-                now += 35L
+                advanceBy(35L)
                 engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_UP, 0)
-                now += 50L
+                advanceBy(50L)
             }
-            Thread.sleep(240L)
+            advanceBy(180L)
             assertEquals(1, actions.size)
             assertEquals(ShortcutAction.SwitchDsLayout(DsLayoutMode.FLOATING_LEFT, 2), actions.last())
 
@@ -266,11 +297,11 @@ class RetroDeckGameplayEngineTest {
             actions.clear()
             repeat(3) {
                 engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_DOWN, 0)
-                now += 30L
+                advanceBy(30L)
                 engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_UP, 0)
-                now += 45L
+                advanceBy(45L)
             }
-            Thread.sleep(240L)
+            advanceBy(180L)
             assertEquals(1, actions.size)
             assertEquals(ShortcutAction.SwitchDsLayout(DsLayoutMode.DUAL_SPLIT, 3), actions.last())
 
@@ -278,9 +309,9 @@ class RetroDeckGameplayEngineTest {
             actions.clear()
             repeat(4) {
                 engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_DOWN, 0)
-                now += 25L
+                advanceBy(25L)
                 engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_UP, 0)
-                now += 35L
+                advanceBy(35L)
             }
             assertEquals(1, actions.size)
             assertEquals(ShortcutAction.SwitchDsLayout(DsLayoutMode.SCREEN_SWAP, 4), actions.last())
@@ -288,9 +319,9 @@ class RetroDeckGameplayEngineTest {
             // Long press -> Quick Customization Menu (and release must NOT trigger 1-click!)
             actions.clear()
             engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_DOWN, 0)
-            Thread.sleep(420L)
+            advanceBy(350L)
             engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.ACTION_UP, 0)
-            Thread.sleep(240L)
+            advanceBy(240L)
             assertEquals(1, actions.size)
             assertEquals(ShortcutAction.OpenQuickCustomizationMenu, actions.last())
 
@@ -306,10 +337,10 @@ class RetroDeckGameplayEngineTest {
             )
             assertFalse(engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.ACTION_DOWN, 0))
             assertTrue(engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.ACTION_DOWN, 0))
-            now += 30L
+            advanceBy(30L)
             assertTrue(engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.ACTION_UP, 0))
             engine.onKeyEvent(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.ACTION_UP, 0)
-            Thread.sleep(240L)
+            advanceBy(180L)
             assertEquals(1, actions.size)
             assertEquals(ShortcutAction.SwitchDsLayout(DsLayoutMode.FLOATING_RIGHT, 1), actions.last())
         } finally {
@@ -554,93 +585,43 @@ class RetroDeckGameplayEngineTest {
     }
 
     // -------------------------------------------------------------------------
-    // 8. Real Performance Micro-Benchmark (CPU cost of GPU Quad + Touch + Stylus)
+    // 8. Gameplay Pipeline Stress Sanity (no misleading x86-as-A33 microbenchmark)
     // -------------------------------------------------------------------------
 
     @Test
-    fun benchmarkGameplayPipelinesAndWriteMetrics() {
-        val warmup = 2_000
-        val iterations = 25_000
+    fun gameplayPipelinesProduceFiniteValidOutputsAcrossAllLayouts() {
         val mini = DsMiniScreenConfig()
-
-        // Warmup JIT
-        repeat(warmup) { i ->
-            val mode = DsLayoutMode.entries[i and 3]
-            RetroDeckDualScreenEngine.computeComposition(
-                DualScreenSystem.NDS, a33Width, a33Height, mode, RetroDeckScaleMode.FILL, mini,
-            )
-        }
-
-        // Benchmark 1: Dynamic Dual Screen layout switch + GPU quad generation
-        val layoutNanos = LongArray(iterations)
-        for (i in 0 until iterations) {
-            val mode = DsLayoutMode.entries[i and 3]
-            val t0 = System.nanoTime()
-            RetroDeckDualScreenEngine.computeComposition(
-                DualScreenSystem.NDS, a33Width, a33Height, mode, RetroDeckScaleMode.FILL, mini,
-            )
-            layoutNanos[i] = System.nanoTime() - t0
-        }
-        layoutNanos.sort()
-        val layoutAvgUs = layoutNanos.average() / 1000.0
-        val layoutP99Us = layoutNanos[(iterations * 99) / 100] / 1000.0
-
-        // Benchmark 2: Virtual Stylus frame step + core UV projection
         val stylus = RetroDeckVirtualStylus(clockMs = { 5000L })
         stylus.updateConfig(VirtualStylusConfig(enabled = true))
         stylus.onRightStick(0.65f, -0.45f)
         stylus.onTapButton(true)
-        val comp = RetroDeckDualScreenEngine.computeComposition(DualScreenSystem.NDS, a33Width, a33Height, DsLayoutMode.FLOATING_RIGHT, RetroDeckScaleMode.FILL, mini)
 
-        val stylusNanos = LongArray(iterations)
-        for (i in 0 until iterations) {
-            val t0 = System.nanoTime()
-            val st = stylus.step(0.0111f) // 90 Hz frametime
-            comp.mapStylusNormalizedToCoreUv(st.u, st.v)
-            stylusNanos[i] = System.nanoTime() - t0
-        }
-        stylusNanos.sort()
-        val stylusAvgUs = stylusNanos.average() / 1000.0
-        val stylusP99Us = stylusNanos[(iterations * 99) / 100] / 1000.0
-
-        // Benchmark 3: Multi-touch hit-test & routing
-        val router = RetroDeckMultiTouchRouter(onEvents = {})
         val specs = RetroDeckTouchLayoutCatalog.controlsForSystem("nds", isLandscape = true, isDualScreen = true)
-        router.placedControls = RetroDeckTouchLayoutCatalog.placeControls(specs, VirtualControlsConfig(), a33Width, a33Height, false, true)
+        val placed = RetroDeckTouchLayoutCatalog.placeControls(specs, VirtualControlsConfig(), a33Width, a33Height, false, true)
+        val events = mutableListOf<TouchRouterEvent>()
+        val router = RetroDeckMultiTouchRouter(onEvents = { events += it })
+        router.placedControls = placed
         router.surfaceWidthPx = a33Width
         router.surfaceHeightPx = a33Height
-        router.dualScreenComposition = comp
 
-        val touchNanos = LongArray(iterations)
-        for (i in 0 until iterations) {
-            val x = (i % 2400).toFloat()
-            val y = (i % 1080).toFloat()
-            val t0 = System.nanoTime()
-            router.onPointerDown(1L, x, y)
-            router.onPointerUp(1L)
-            touchNanos[i] = System.nanoTime() - t0
+        for (mode in DsLayoutMode.entries) {
+            for (system in DualScreenSystem.entries) {
+                val comp =
+                    RetroDeckDualScreenEngine.computeComposition(
+                        system, a33Width, a33Height, mode, RetroDeckScaleMode.FILL, mini,
+                    )
+                assertEquals(2, comp.quads.size)
+                val st = stylus.step(0.0111f)
+                val (u, v) = comp.mapStylusNormalizedToCoreUv(st.u, st.v)
+                assertTrue("Stylus U out of bounds: $u", u in 0f..1f && u.isFinite())
+                assertTrue("Stylus V out of bounds: $v", v in 0f..1f && v.isFinite())
+
+                router.dualScreenComposition = comp
+                router.onPointerDown(1L, comp.touchQuad.dst.centerX * a33Width, comp.touchQuad.dst.centerY * a33Height)
+                router.onPointerUp(1L)
+                assertTrue(events.any { it is TouchRouterEvent.DsPointer })
+                events.clear()
+            }
         }
-        touchNanos.sort()
-        val touchAvgUs = touchNanos.average() / 1000.0
-        val touchP99Us = touchNanos[(iterations * 99) / 100] / 1000.0
-
-        // Assert well under 0.2 ms (200 microseconds) — < 2% of an 11.1 ms 90 Hz frame budget!
-        assertTrue("Layout compute avg too slow: $layoutAvgUs us", layoutAvgUs < 200.0)
-        assertTrue("Stylus step avg too slow: $stylusAvgUs us", stylusAvgUs < 100.0)
-        assertTrue("Touch route avg too slow: $touchAvgUs us", touchAvgUs < 200.0)
-
-        val outFile = File("build/retrodeck-benchmarks.txt")
-        outFile.parentFile?.mkdirs()
-        outFile.writeText(
-            buildString {
-                appendLine("RetroDeck OS Phase 2 — JVM Pipeline Micro-Benchmarks (iterations=$iterations, target=2400x1080@90Hz)")
-                appendLine("dual_screen_quad_compute_avg_us=${"%.3f".format(layoutAvgUs)}")
-                appendLine("dual_screen_quad_compute_p99_us=${"%.3f".format(layoutP99Us)}")
-                appendLine("virtual_stylus_step_avg_us=${"%.3f".format(stylusAvgUs)}")
-                appendLine("virtual_stylus_step_p99_us=${"%.3f".format(stylusP99Us)}")
-                appendLine("multitouch_route_avg_us=${"%.3f".format(touchAvgUs)}")
-                appendLine("multitouch_route_p99_us=${"%.3f".format(touchP99Us)}")
-            },
-        )
     }
 }

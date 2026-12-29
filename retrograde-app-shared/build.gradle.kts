@@ -53,6 +53,7 @@ dependencies {
     kapt(deps.libs.androidx.room.compiler)
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation(deps.libs.xz)
     // Database migration tests run on the PC with Robolectric (an Android stand-in).
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("androidx.room:room-testing:${deps.versions.room}")

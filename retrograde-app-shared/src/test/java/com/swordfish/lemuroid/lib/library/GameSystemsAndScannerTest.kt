@@ -372,66 +372,40 @@ class GameSystemsAndScannerTest {
     }
 
     @Test
-    fun `ChdReader decodes real 3DO CHD v5 cdlz LZMA slice when scratch sample is present`() {
-        val sliceFile =
-            File(
-                "C:/Users/shahr/.gemini/antigravity/brain/" +
-                    "41135c10-0ac0-4fa4-98ac-7732e27a8d28/scratch/dragons_lair_slice.txt",
+    fun `ChdReader decodes synthetic 3DO CHD v5 cdlz LZMA hunk`() {
+        val rawSector0 = ByteArray(2352)
+        val threeDoMagic = byteArrayOf(0x01, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x01)
+        val sync =
+            byteArrayOf(
+                0x00, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
+                0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
+                0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x00,
+                0x00, 0x02, 0x00, 0x01,
             )
-        if (!sliceFile.isFile) return
+        System.arraycopy(sync, 0, rawSector0, 0, sync.size)
+        System.arraycopy(threeDoMagic, 0, rawSector0, 16, threeDoMagic.size)
 
-        val rawText = sliceFile.readText()
-        val parts = rawText.split("---MAP---")
-        if (parts.size != 2) return
-        val headBytes = Base64.getMimeDecoder().decode(parts[0].trim())
-        val mapBytes = Base64.getMimeDecoder().decode(parts[1].trim())
-        val mapOffset = 126603118L
-        val totalFileSize = mapOffset + mapBytes.size
-
-        val sparseAccess =
-            object : ChdRandomAccess {
-                override val size: Long = totalFileSize
-
-                override fun readAt(
-                    offset: Long,
-                    dest: ByteArray,
-                    destOffset: Int,
-                    length: Int,
-                ): Int {
-                    return when {
-                        offset >= 0L && offset + length <= headBytes.size -> {
-                            System.arraycopy(headBytes, offset.toInt(), dest, destOffset, length)
-                            length
-                        }
-                        offset >= mapOffset && offset + length <= mapOffset + mapBytes.size -> {
-                            System.arraycopy(mapBytes, (offset - mapOffset).toInt(), dest, destOffset, length)
-                            length
-                        }
-                        else -> -1
-                    }
-                }
-
-                override fun close() = Unit
-            }
-
-        val diskInfo = SerialScanner.extractInfoForChd(sparseAccess)
+        val chdBytes = buildTestChdV5Cdzl(listOf(0 to rawSector0), totalFrames = 32, useLzma = true)
+        val diskInfo = SerialScanner.extractInfoForChd(com.swordfish.lemuroid.common.files.ByteArrayChdAccess(chdBytes))
         assertEquals(SystemID.THREEDO, diskInfo.systemID)
 
         val cookedHeader =
-            ChdReader.openTrack(sparseAccess, trackSelector = 1, ownSource = false)?.use { handle ->
+            ChdReader.openTrack(
+                com.swordfish.lemuroid.common.files.ByteArrayChdAccess(chdBytes),
+                trackSelector = 1,
+                ownSource = false,
+            )?.use { handle ->
                 handle.readCookedSectors(0, 132)
             }
         assertNotNull(cookedHeader)
-        assertArrayEquals(
-            byteArrayOf(0x01, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x01),
-            cookedHeader!!.copyOfRange(0, 7),
-        )
+        assertArrayEquals(threeDoMagic, cookedHeader!!.copyOfRange(0, 7))
     }
 
     private fun buildTestChdV5Cdzl(
         sectors: List<Pair<Int, ByteArray>>,
         totalFrames: Int,
         trackType: String = "MODE1_RAW",
+        useLzma: Boolean = false,
     ): ByteArray {
         val framesPerHunk = 8
         val unitBytes = 2448
@@ -460,22 +434,35 @@ class GameSystemsAndScannerTest {
                     eccMask = eccMask or (1 shl f)
                 }
             }
-            val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, true)
-            val deflatedBase =
-                try {
-                    deflater.setInput(rawSectorsConcat)
-                    deflater.finish()
-                    val buf = ByteArray(rawSectorsConcat.size + 128)
-                    val len = deflater.deflate(buf)
-                    buf.copyOf(len)
-                } finally {
-                    deflater.end()
+            val compressedBase =
+                if (useLzma) {
+                    val lzmaOut = ByteArrayOutputStream()
+                    val options =
+                        org.tukaani.xz.LZMA2Options(6).apply {
+                            setLcLp(3, 0)
+                            pb = 2
+                            dictSize = 65536
+                        }
+                    // Write raw LZMA stream without 13-byte standalone header (matches CHD 'cdlz').
+                    org.tukaani.xz.LZMAOutputStream(lzmaOut, options, false).use { it.write(rawSectorsConcat) }
+                    lzmaOut.toByteArray()
+                } else {
+                    val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, true)
+                    try {
+                        deflater.setInput(rawSectorsConcat)
+                        deflater.finish()
+                        val buf = ByteArray(rawSectorsConcat.size + 128)
+                        val len = deflater.deflate(buf)
+                        buf.copyOf(len)
+                    } finally {
+                        deflater.end()
+                    }
                 }
             val hunkStream = ByteArrayOutputStream()
             hunkStream.write(eccMask) // 1 byte ecc bitmap for 8 frames
-            hunkStream.write((deflatedBase.size ushr 8) and 0xFF)
-            hunkStream.write(deflatedBase.size and 0xFF)
-            hunkStream.write(deflatedBase)
+            hunkStream.write((compressedBase.size ushr 8) and 0xFF)
+            hunkStream.write(compressedBase.size and 0xFF)
+            hunkStream.write(compressedBase)
             hunkStream.write(byteArrayOf(0x03, 0x00)) // minimal subcode placeholder
             compressedHunks.add(hunkStream.toByteArray())
         }
@@ -512,7 +499,7 @@ class GameSystemsAndScannerTest {
         header.put("MComprHD".toByteArray(Charsets.US_ASCII))
         header.putInt(124)
         header.putInt(5)
-        header.putInt(0x63647A6C) // 'cdzl'
+        header.putInt(if (useLzma) 0x63646C7A else 0x63647A6C) // 'cdlz' or 'cdzl'
         header.putInt(0)
         header.putInt(0)
         header.putInt(0)

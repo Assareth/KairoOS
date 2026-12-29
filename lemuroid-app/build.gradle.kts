@@ -155,13 +155,15 @@ android {
             versionNameSuffix = "-DEBUG"
             resValue("string", "lemuroid_name", "KAIRO OS Debug")
         }
-        // A test app for trying a change next to the installed Arcadune: the release build, sound and speed included
-        // (a debug build compiles the native code unoptimised), installed as "Arcadune Debug".
+        // A test app for trying a change next to the installed Arcadune: R8/release build type
+        // (debug builds still compile libretrodroid C++ at -O2, but keep android:debuggable=true,
+        // Compose tooling, and no R8/Baseline Profile). Uses a distinct -PREVIEW versionName suffix
+        // so benchmarks never confuse preview with debug APKs.
         create("preview") {
             initWith(getByName("release"))
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-DEBUG"
-            resValue("string", "lemuroid_name", "KAIRO OS Debug")
+            versionNameSuffix = "-PREVIEW"
+            resValue("string", "lemuroid_name", "KAIRO OS Preview")
             matchingFallbacks += listOf("release")
         }
     }

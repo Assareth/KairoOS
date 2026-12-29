@@ -34,6 +34,7 @@ class RetroDeckShortcutEngine(
     private val scope: CoroutineScope,
     private val onAction: (ShortcutAction) -> Unit,
     private val clockMs: () -> Long = { System.currentTimeMillis() },
+    private val delayFn: suspend (Long) -> Unit = { delay(it) },
 ) {
     @Volatile
     private var config: ShortcutTriggerConfig = ShortcutTriggerConfig()
@@ -148,7 +149,7 @@ class RetroDeckShortcutEngine(
             val threshold = cfg.longPressMs
             longPressJob =
                 scope.launch {
-                    delay(threshold)
+                    delayFn(threshold)
                     if (triggerDown && !longPressFired) {
                         longPressFired = true
                         clickCount = 0
@@ -185,7 +186,7 @@ class RetroDeckShortcutEngine(
             multiClickCommitJob?.cancel()
             multiClickCommitJob =
                 scope.launch {
-                    delay(windowMs)
+                    delayFn(windowMs)
                     commitPendingClicks()
                 }
         }
